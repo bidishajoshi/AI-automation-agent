@@ -65,6 +65,11 @@ class TestAutonomousAgent(unittest.TestCase):
             self.assertFalse(rel.startswith("reports/"), f"Reports should be excluded: {rel}")
             self.assertFalse(rel.startswith(".github/workflows/"), f"Workflows should be excluded: {rel}")
 
+    def test_gemini_uses_header_auth_not_url_key(self):
+        agent_src = (Path(__file__).resolve().parent.parent / ".github" / "agent" / "autonomous_agent.py").read_text(encoding="utf-8")
+        self.assertIn('"x-goog-api-key"', agent_src)
+        self.assertNotIn("?key={self.api_key_gemini}", agent_src)
+
 
 if __name__ == "__main__":
     unittest.main()

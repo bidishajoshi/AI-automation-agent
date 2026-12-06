@@ -106,6 +106,7 @@ class AutonomousContributionAgent:
                 stderr=subprocess.PIPE,
                 text=True,
                 encoding="utf-8",
+                errors="replace",
                 timeout=120,
             )
             return res.returncode, res.stdout, res.stderr
@@ -254,11 +255,14 @@ class AutonomousContributionAgent:
         encoded_payload = json.dumps(payload).encode("utf-8")
 
         for model_name in models_to_try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={self.api_key_gemini}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
             req = urllib.request.Request(
                 url,
                 data=encoded_payload,
-                headers={"Content-Type": "application/json"},
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": self.api_key_gemini,
+                },
                 method="POST",
             )
             try:
@@ -414,7 +418,11 @@ class AutonomousContributionAgent:
             )
             return True
 
-        self.run_command(["git", "add", file_path_str])
+        add_code, _, add_err = self.run_command(["git", "add", file_path_str])
+        if add_code != 0:
+            print(f"[WARN] Git add failed for {file_path_str}: {add_err.strip()}")
+            target_file.write_text(original_content, encoding="utf-8")
+            return False
         commit_msg = task.get("commit_message") or f"chore: improve {file_path_str}"
         code, _, err = self.run_command(["git", "commit", "-m", commit_msg])
 
@@ -522,9 +530,11 @@ class AutonomousContributionAgent:
             if code == 0 and tracked.strip():
                 should_write_file = False
 
-        if should_write_file:
+        if should_write_file and not self.dry_run:
             report_file.write_text(report_md, encoding="utf-8")
             print(f"\n[REPORT] Saved daily activity report to: {report_file.relative_to(self.workspace_root)}")
+        elif self.dry_run:
+            print(f"\n[DRY-RUN] Report generation simulated (skipping disk write to keep tree clean).")
 
         summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
         if summary_path:
