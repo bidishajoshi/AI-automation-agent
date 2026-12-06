@@ -2,6 +2,8 @@
  * Analytics and Telemetry Component
  */
 
+import { escapeHTML } from '../utils/dom.js';
+
 export class Analytics {
   constructor() {
     this.historyTableBody = document.getElementById('historyTableBody');
@@ -11,22 +13,31 @@ export class Analytics {
     if (!this.historyTableBody) return;
     this.historyTableBody.innerHTML = '';
 
-    if (!historyEntries || historyEntries.length === 0) {
+    const entries = Array.isArray(historyEntries) ? historyEntries : [];
+    if (entries.length === 0) {
       const row = document.createElement('tr');
-      row.innerHTML = `<td colspan="6" style="text-align:center; color: var(--text-muted); padding: 2rem;">No commit history recorded yet.</td>`;
+      row.innerHTML = '<td colspan="6" style="text-align:center; color: var(--text-muted); padding: 2rem;">No commit history recorded yet.</td>';
       this.historyTableBody.appendChild(row);
       return;
     }
 
-    historyEntries.forEach(entry => {
+    entries.forEach(entry => {
+      if (!entry || typeof entry !== 'object') return;
       const row = document.createElement('tr');
+      const timestamp = escapeHTML(entry.timestamp || 'N/A');
+      const category = escapeHTML(entry.category || 'GENERAL');
+      const description = escapeHTML(entry.description || '');
+      const filePath = escapeHTML(entry.filePath || '');
+      const rawHash = entry.commitHash ? String(entry.commitHash).substring(0, 7) : 'pending';
+      const commitHash = escapeHTML(rawHash);
+
       row.innerHTML = `
-        <td>${entry.timestamp || 'N/A'}</td>
-        <td><span class="badge">${entry.category || 'GENERAL'}</span></td>
-        <td>${entry.description || ''}</td>
-        <td><code>${entry.filePath || ''}</code></td>
+        <td>${timestamp}</td>
+        <td><span class="badge">${category}</span></td>
+        <td>${description}</td>
+        <td><code>${filePath}</code></td>
         <td><span style="color: var(--success); font-weight:600;">PASSED</span></td>
-        <td><code>${entry.commitHash ? entry.commitHash.substring(0, 7) : 'pending'}</code></td>
+        <td><code>${commitHash}</code></td>
       `;
       this.historyTableBody.appendChild(row);
     });

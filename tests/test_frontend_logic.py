@@ -47,6 +47,12 @@ class TestFrontendLogic(unittest.TestCase):
         self.assertIn("formatRelativeTime", content)
         self.assertIn("formatCategory", content)
 
+    def test_analytics_sanitizes_history_entries(self):
+        analytics_path = Path(__file__).resolve().parent.parent / "src" / "frontend" / "js" / "components" / "analytics.js"
+        content = analytics_path.read_text(encoding="utf-8")
+        self.assertIn("escapeHTML", content)
+        self.assertIn("Array.isArray", content)
+
 
 if __name__ == "__main__":
     unittest.main()
