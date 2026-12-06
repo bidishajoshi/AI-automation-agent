@@ -4,16 +4,30 @@
 
 export class ApiClient {
 
+  async fetchWithTimeout(url, options = {}, timeoutMs = 2000) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const fetchOpts = controller ? { ...options, signal: controller.signal } : options;
+      return await fetch(url, fetchOpts);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   async fetchWithRetry(url, options = {}, maxRetries = 2, delayMs = 500) {
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
-        const response = await fetch(url, options);
-        if (response.ok) return response;
+        const response = await this.fetchWithTimeout(url, options, 2000);
+        // Do not retry 4xx client errors
+        if (response.ok || (response.status >= 400 && response.status < 500)) {
+          return response;
+        }
         if (attempt === maxRetries) throw new Error(`HTTP ${response.status}`);
       } catch (err) {
         if (attempt === maxRetries) throw err;
-        await new Promise(r => setTimeout(r, delayMs * Math.pow(2, attempt)));
       }
+      await new Promise(r => setTimeout(r, delayMs * Math.pow(2, attempt)));
     }
   }
 
@@ -65,27 +79,43 @@ export class ApiClient {
 
   async getTasks() {
     try {
-      const response = await fetch(`${this.baseUrl}/api/tasks`, { signal: AbortSignal.timeout(2000) });
+      const response = await this.fetchWithRetry(`${this.baseUrl}/api/tasks`, {}, 1, 300);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return await response.json();
     } catch {
-      // Fallback to local storage or mock tasks
-      return this.mockTasks;
+      // Fallback to local mock tasks when backend is unreachable
+      return [...this.mockTasks];
     }
   }
 
   async createTask(taskData) {
     try {
-      const response = await fetch(`${this.baseUrl}/api/tasks`, {
+      const response = await this.fetchWithTimeout(`${this.baseUrl}/api/tasks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(taskData),
-        signal: AbortSignal.timeout(2000)
+        body: JSON.stringify(taskData)
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) {
+        if (response.status === 400 || response.status === 422) {
+          let message = `HTTP ${response.status}`;
+          try {
+            const errBody = await response.json();
+            if (errBody && errBody.error) message = errBody.error;
+          } catch {
+            // Keep HTTP status message if error body is non-JSON
+          }
+          const validationErr = new Error(message);
+          validationErr.isValidationError = true;
+          throw validationErr;
+        }
+        throw new Error(`HTTP ${response.status}`);
+      }
       return await response.json();
-    } catch {
-      // Local fallback
+    } catch (err) {
+      if (err && err.isValidationError) {
+        throw err;
+      }
+      // Local fallback when offline or running statically without API server
       const newTask = {
         id: `task-${Date.now()}`,
         status: 'TODO',
@@ -100,7 +130,7 @@ export class ApiClient {
 
   async getMetrics() {
     try {
-      const response = await fetch(`${this.baseUrl}/api/metrics`, { signal: AbortSignal.timeout(2000) });
+      const response = await this.fetchWithRetry(`${this.baseUrl}/api/metrics`, {}, 1, 300);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return await response.json();
     } catch {
@@ -116,7 +146,7 @@ export class ApiClient {
 
   async getHistory() {
     try {
-      const response = await fetch(`${this.baseUrl}/api/history`, { signal: AbortSignal.timeout(2000) });
+      const response = await this.fetchWithRetry(`${this.baseUrl}/api/history`, {}, 1, 300);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return await response.json();
     } catch {
