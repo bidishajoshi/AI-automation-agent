@@ -62,6 +62,12 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         if 'min-height: 44px' in self.responsive_css:
             self.assertIn('touch-action: manipulation', self.responsive_css)
 
+    def test_form_error_feedback_defined(self):
+        """Verify inline validation error styles and ARIA association exist."""
+        comp_css = (self.root_dir / "src" / "frontend" / "css" / "components.css").read_text(encoding="utf-8")
+        self.assertIn('.form-error', comp_css)
+        self.assertIn('aria-describedby="titleError"', self.html_content)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -114,7 +114,7 @@
             <span class="badge-dot"></span>
             <div>
               <strong>Cloud Mode: Autonomous</strong>
-              <small>Scheduled Daily @ 00:00 UTC</small>
+              <small>Scheduled Daily @ 02:00 UTC</small>
             </div>
           </div>
         </div>
@@ -299,8 +299,8 @@
         <form id="taskForm" class="modal-form" novalidate>
           <div class="form-group">
             <label for="taskTitleInput">Task Summary</label>
-            <input type="text" id="taskTitleInput" class="form-input" placeholder="e.g., Improve mobile responsive padding on cards" required>
-            <span class="form-error" id="titleError"></span>
+            <input type="text" id="taskTitleInput" class="form-input" placeholder="e.g., Improve mobile responsive padding on cards" aria-describedby="titleError" required>
+            <span class="form-error" id="titleError" role="alert"></span>
           </div>
 
           <div class="form-row">
