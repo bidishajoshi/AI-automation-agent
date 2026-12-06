@@ -40,6 +40,19 @@ class TestBackendApi(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("error", data)
 
+    def test_create_task_null_and_invalid_fields(self):
+        status, data = create_task({"title": None})
+        self.assertEqual(status, 400)
+        self.assertIn("error", data)
+
+        status_cat, data_cat = create_task({"title": "Valid task title", "category": "INVALID_CAT"})
+        self.assertEqual(status_cat, 400)
+        self.assertIn("error", data_cat)
+
+        status_path, data_path = create_task({"title": "Valid task title", "targetFile": "../secret.env"})
+        self.assertEqual(status_path, 400)
+        self.assertIn("error", data_path)
+
     def test_get_system_metrics(self):
         status, metrics = get_system_metrics()
         self.assertEqual(status, 200)

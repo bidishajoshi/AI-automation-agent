@@ -46,6 +46,17 @@ _TASKS_STORE: List[TaskModel] = [
 _METRICS_STORE = SystemMetrics()
 
 
+VALID_CATEGORIES = {
+    "RESPONSIVE_CSS",
+    "ACCESSIBILITY",
+    "ERROR_HANDLING",
+    "UI_POLISH",
+    "OPTIMIZATION",
+    "BUG_FIX",
+}
+VALID_PRIORITIES = {"HIGH", "MEDIUM", "LOW"}
+
+
 def get_all_tasks(status_filter: Optional[str] = None) -> Tuple[int, List[Dict[str, Any]]]:
     if status_filter:
         filtered = [t.to_dict() for t in _TASKS_STORE if t.status == status_filter]
@@ -54,13 +65,29 @@ def get_all_tasks(status_filter: Optional[str] = None) -> Tuple[int, List[Dict[s
 
 
 def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
-    title = payload.get("title", "").strip()
+    if not isinstance(payload, dict):
+        return 400, {"error": "Task payload must be a JSON object"}
+
+    raw_title = payload.get("title")
+    title = raw_title.strip() if isinstance(raw_title, str) else ""
     if not title or len(title) < 5:
         return 400, {"error": "Task title must be at least 5 characters long"}
 
     category = payload.get("category", "RESPONSIVE_CSS")
+    if category not in VALID_CATEGORIES:
+        return 400, {"error": "Invalid task category selected"}
+
     priority = payload.get("priority", "MEDIUM")
+    if priority not in VALID_PRIORITIES:
+        return 400, {"error": "Invalid task priority"}
+
     target_file = payload.get("targetFile")
+    if target_file is not None:
+        if not isinstance(target_file, str):
+            return 400, {"error": "targetFile must be a string"}
+        target_file = target_file.strip() or None
+        if target_file and ".." in target_file:
+            return 400, {"error": "Target file path contains traversal sequence"}
 
     new_task = TaskModel(
         id=f"task-{len(_TASKS_STORE) + 101}",
@@ -68,7 +95,7 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
         category=category,
         priority=priority,
         status="TODO",
-        target_file=target_file
+        target_file=target_file,
     )
     _TASKS_STORE.append(new_task)
     return 201, new_task.to_dict()

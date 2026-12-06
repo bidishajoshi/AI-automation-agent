@@ -8,17 +8,30 @@ import json
 import os
 import sys
 from http.server import SimpleHTTPRequestHandler, HTTPServer
+from typing import Any
 from urllib.parse import urlparse, parse_qs
+
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
 from src.backend.handlers import get_all_tasks, create_task, get_system_metrics, get_commit_history
 
 PORT = int(os.environ.get("PORT", 8000))
 FRONTEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "frontend"))
+MAX_BODY_BYTES = 1_048_576  # 1 MB safety cap for JSON requests
 
 
 class DevPulseHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=FRONTEND_DIR, **kwargs)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
 
     def do_GET(self):
         parsed = urlparse(self.path)
@@ -42,12 +55,25 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
     def do_POST(self):
         parsed = urlparse(self.path)
         if parsed.path == "/api/tasks":
-            content_length = int(self.headers.get("Content-Length", 0))
-            body = self.rfile.read(content_length)
+            try:
+                content_length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                self._send_json(400, {"error": "Invalid Content-Length header"})
+                return
+
+            if content_length < 0 or content_length > MAX_BODY_BYTES:
+                self._send_json(413, {"error": "Request body too large or invalid"})
+                return
+
+            body = self.rfile.read(content_length) if content_length > 0 else b""
             try:
                 payload = json.loads(body.decode("utf-8"))
-            except Exception:
+            except (UnicodeDecodeError, json.JSONDecodeError):
                 self._send_json(400, {"error": "Invalid JSON body"})
+                return
+
+            if not isinstance(payload, dict):
+                self._send_json(400, {"error": "JSON body must be an object"})
                 return
 
             status, data = create_task(payload)
@@ -55,10 +81,11 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
         else:
             self._send_json(404, {"error": "Endpoint not found"})
 
-    def _send_json(self, status: int, data: any):
+    def _send_json(self, status: int, data: Any):
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
         self.wfile.write(json.dumps(data).encode("utf-8"))
