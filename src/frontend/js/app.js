@@ -76,8 +76,15 @@ class App {
     const refreshBtn = qs('#refreshDataBtn');
     if (refreshBtn) {
       on(refreshBtn, 'click', async () => {
-        await this.refreshData();
-        showToast('Data synced with cloud agent');
+        refreshBtn.disabled = true;
+        try {
+          await this.refreshData();
+          showToast('Data synced with cloud agent');
+        } catch {
+          showToast('Failed to sync telemetry data', 'error');
+        } finally {
+          refreshBtn.disabled = false;
+        }
       });
     }
   }
@@ -104,11 +111,21 @@ class App {
     const cancelBtn = qs('#cancelModalBtn');
     const modal = qs('#taskModal');
     const form = qs('#taskForm');
+    const titleInput = qs('#taskTitleInput');
+    const titleError = qs('#titleError');
+    const saveBtn = qs('#saveTaskBtn');
+
+    const clearErrors = () => {
+      if (titleError) titleError.textContent = '';
+      if (titleInput) titleInput.removeAttribute('aria-invalid');
+    };
 
     const openModal = () => {
       if (modal) {
+        clearErrors();
         modal.classList.add('open');
         modal.setAttribute('aria-hidden', 'false');
+        if (titleInput) titleInput.focus();
       }
     };
 
@@ -116,6 +133,7 @@ class App {
       if (modal) {
         modal.classList.remove('open');
         modal.setAttribute('aria-hidden', 'true');
+        clearErrors();
         if (form) form.reset();
       }
     };
@@ -123,11 +141,17 @@ class App {
     if (openBtn) on(openBtn, 'click', openModal);
     if (closeBtn) on(closeBtn, 'click', closeModal);
     if (cancelBtn) on(cancelBtn, 'click', closeModal);
+    if (modal) {
+      on(modal, 'click', (e) => {
+        if (e.target === modal) closeModal();
+      });
+    }
 
     if (form) {
       on(form, 'submit', async (e) => {
         e.preventDefault();
-        const titleInput = qs('#taskTitleInput');
+        clearErrors();
+
         const categorySelect = qs('#taskCategorySelect');
         const prioritySelect = qs('#taskPrioritySelect');
         const targetFileInput = qs('#taskTargetFile');
@@ -141,44 +165,72 @@ class App {
 
         const validation = validateTaskInput(payload);
         if (!validation.isValid) {
-          showToast(validation.errors.title || 'Please fill required fields', 'error');
+          const msg = validation.errors.title || validation.errors.targetFile || 'Please fill required fields';
+          if (titleError && validation.errors.title) {
+            titleError.textContent = validation.errors.title;
+            if (titleInput) titleInput.setAttribute('aria-invalid', 'true');
+          }
+          showToast(msg, 'error');
           return;
         }
 
-        await this.api.createTask(payload);
-        showToast('Task queued successfully!');
-        closeModal();
-        await this.refreshData();
+        if (saveBtn) saveBtn.disabled = true;
+        try {
+          await this.api.createTask(payload);
+          showToast('Task queued successfully!');
+          closeModal();
+          await this.refreshData();
+        } catch (err) {
+          const errMsg = err && err.message ? err.message : 'Unable to save task';
+          if (titleError) titleError.textContent = errMsg;
+          showToast(errMsg, 'error');
+        } finally {
+          if (saveBtn) saveBtn.disabled = false;
+        }
       });
     }
+  }
+
+  applyTaskFilters() {
+    const searchInput = qs('#globalSearch');
+    const priorityFilter = qs('#priorityFilter');
+    const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+    const priority = priorityFilter ? priorityFilter.value : 'ALL';
+
+    const filtered = this.tasks.filter(t => {
+      if (!query) return true;
+      const title = typeof t.title === 'string' ? t.title.toLowerCase() : '';
+      const category = typeof t.category === 'string' ? t.category.toLowerCase() : '';
+      return title.includes(query) || category.includes(query);
+    });
+
+    this.taskBoard.renderTasks(filtered, priority);
   }
 
   setupSearch() {
     const searchInput = qs('#globalSearch');
     if (searchInput) {
       let debounceTimer = null;
-      on(searchInput, 'input', (e) => {
+      on(searchInput, 'input', () => {
         clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-          const query = e.target.value.toLowerCase().trim();
-          const filtered = this.tasks.filter(t => 
-            t.title.toLowerCase().includes(query) ||
-            (t.category && t.category.toLowerCase().includes(query))
-          );
-          this.taskBoard.renderTasks(filtered);
-        }, 200);
+        debounceTimer = setTimeout(() => this.applyTaskFilters(), 200);
       });
     }
   }
 
-
   setupKeyboardShortcuts() {
     document.addEventListener('keydown', (e) => {
+      const activeEl = document.activeElement;
+      const activeTag = activeEl ? activeEl.tagName : '';
+      const isEditable = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT' || (activeEl && activeEl.isContentEditable);
+
       if (e.key === 'Escape') {
         const modal = qs('#taskModal');
         if (modal && modal.classList.contains('open')) {
           modal.classList.remove('open');
           modal.setAttribute('aria-hidden', 'true');
+          const form = qs('#taskForm');
+          if (form) form.reset();
         }
         const sidebar = qs('#appSidebar');
         if (sidebar && sidebar.classList.contains('sidebar-open')) {
@@ -186,7 +238,7 @@ class App {
           const toggleBtn = qs('#sidebarToggle');
           if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
         }
-      } else if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
+      } else if (e.key === '/' && !isEditable) {
         e.preventDefault();
         const search = qs('#globalSearch');
         if (search) search.focus();
@@ -197,23 +249,26 @@ class App {
   setupFilters() {
     const priorityFilter = qs('#priorityFilter');
     if (priorityFilter) {
-      on(priorityFilter, 'change', (e) => {
-        this.taskBoard.renderTasks(this.tasks, e.target.value);
-      });
+      on(priorityFilter, 'change', () => this.applyTaskFilters());
     }
   }
 
   async refreshData() {
-    const [tasks, metrics, history] = await Promise.all([
-      this.api.getTasks(),
-      this.api.getMetrics(),
-      this.api.getHistory()
-    ]);
-    this.tasks = tasks;
-    this.history = history;
-    this.taskBoard.renderTasks(this.tasks);
-    this.dashboard.updateMetrics(metrics);
-    this.analytics.renderHistory(this.history);
+    try {
+      const [tasks, metrics, history] = await Promise.all([
+        this.api.getTasks(),
+        this.api.getMetrics(),
+        this.api.getHistory()
+      ]);
+      this.tasks = Array.isArray(tasks) ? tasks : [];
+      this.history = Array.isArray(history) ? history : [];
+      this.applyTaskFilters();
+      this.dashboard.updateMetrics(metrics);
+      this.analytics.renderHistory(this.history);
+    } catch (err) {
+      console.error('Data refresh failed:', err);
+      showToast('Failed to refresh dashboard data', 'error');
+    }
   }
 }
 
