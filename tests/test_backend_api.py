@@ -16,9 +16,10 @@ class TestBackendApi(unittest.TestCase):
         self.assertIn("title", tasks[0])
 
     def test_get_all_tasks_with_status_filter(self):
-        status, done_tasks = get_all_tasks(status_filter="DONE")
+        status, done_tasks = get_all_tasks(status_filter="done")
         self.assertEqual(status, 200)
         self.assertIsInstance(done_tasks, list)
+        self.assertGreaterEqual(len(done_tasks), 1)
         for task in done_tasks:
             self.assertEqual(task["status"], "DONE")
 

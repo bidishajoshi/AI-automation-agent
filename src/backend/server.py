@@ -37,7 +37,8 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/api/tasks":
             query_params = parse_qs(parsed.query)
-            status_filter = query_params.get("status", [None])[0]
+            raw_status = query_params.get("status", [None])[0]
+            status_filter = raw_status.strip().upper() if isinstance(raw_status, str) and raw_status.strip() else None
             status, data = get_all_tasks(status_filter=status_filter)
             self._send_json(status, data)
         elif parsed.path == "/api/metrics":
@@ -82,13 +83,19 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
             self._send_json(404, {"error": "Endpoint not found"})
 
     def _send_json(self, status: int, data: Any):
+        payload = json.dumps(data).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
-        self.wfile.write(json.dumps(data).encode("utf-8"))
+        try:
+            self.wfile.write(payload)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            # Client disconnected before reading full response (e.g., request timeout abort)
+            pass
 
 
 def run(port=PORT):

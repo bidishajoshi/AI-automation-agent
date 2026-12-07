@@ -57,9 +57,20 @@ VALID_CATEGORIES = {
 VALID_PRIORITIES = {"HIGH", "MEDIUM", "LOW"}
 
 
+def _next_task_id() -> str:
+    max_num = 100
+    for task in _TASKS_STORE:
+        if task.id.startswith("task-"):
+            suffix = task.id[5:]
+            if suffix.isdigit():
+                max_num = max(max_num, int(suffix))
+    return f"task-{max_num + 1}"
+
+
 def get_all_tasks(status_filter: Optional[str] = None) -> Tuple[int, List[Dict[str, Any]]]:
     if status_filter:
-        filtered = [t.to_dict() for t in _TASKS_STORE if t.status == status_filter]
+        normalized = status_filter.strip().upper()
+        filtered = [t.to_dict() for t in _TASKS_STORE if t.status == normalized]
         return 200, filtered
     return 200, [t.to_dict() for t in _TASKS_STORE]
 
@@ -90,7 +101,7 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
             return 400, {"error": "Target file path contains traversal sequence"}
 
     new_task = TaskModel(
-        id=f"task-{len(_TASKS_STORE) + 101}",
+        id=_next_task_id(),
         title=title,
         category=category,
         priority=priority,
