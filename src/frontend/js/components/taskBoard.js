@@ -35,6 +35,7 @@ export class TaskBoard {
     const counts = { TODO: 0, IN_PROGRESS: 0, VALIDATING: 0, DONE: 0 };
 
     const filtered = tasks.filter(task => {
+      if (!task || typeof task !== 'object') return false;
       if (priorityFilter === 'ALL') return true;
       return task.priority === priorityFilter;
     });
@@ -48,16 +49,17 @@ export class TaskBoard {
 
       const card = document.createElement('div');
       card.className = 'task-card';
-      card.dataset.taskId = task.id;
+      card.dataset.taskId = task.id || '';
 
       const catInfo = formatCategory(task.category);
+      const formattedDate = escapeHTML(formatDate(task.updatedAt || task.createdAt));
 
       card.innerHTML = `
-        <span class="task-category ${catInfo.class}">${escapeHTML(catInfo.label)}</span>
+        <span class="task-category ${escapeHTML(catInfo.class)}">${escapeHTML(catInfo.label)}</span>
         <h4 class="task-title">${escapeHTML(task.title)}</h4>
         <div class="task-meta">
-          <span>${escapeHTML(task.priority)} Priority</span>
-          <span>${formatDate(task.updatedAt || task.createdAt)}</span>
+          <span>${escapeHTML(task.priority || 'MEDIUM')} Priority</span>
+          <span>${formattedDate}</span>
         </div>
       `;
 

@@ -6,6 +6,7 @@ export const formatDate = (isoString) => {
   if (!isoString) return 'N/A';
   try {
     const d = new Date(isoString);
+    if (Number.isNaN(d.getTime())) return String(isoString);
     return d.toLocaleDateString(undefined, {
       month: 'short',
       day: 'numeric',
@@ -13,7 +14,7 @@ export const formatDate = (isoString) => {
       minute: '2-digit'
     });
   } catch {
-    return isoString;
+    return String(isoString);
   }
 };
 
@@ -37,7 +38,10 @@ export const truncate = (text, maxLength = 60) => {
 export const formatRelativeTime = (isoString) => {
   if (!isoString) return 'just now';
   try {
-    const diffMs = Date.now() - new Date(isoString).getTime();
+    const parsedMs = new Date(isoString).getTime();
+    if (Number.isNaN(parsedMs)) return 'recently';
+    const diffMs = Date.now() - parsedMs;
+    if (diffMs < 0) return 'just now';
     const diffSec = Math.floor(diffMs / 1000);
     if (diffSec < 60) return `${Math.max(1, diffSec)}s ago`;
     const diffMin = Math.floor(diffSec / 60);

@@ -46,6 +46,13 @@ class TestFrontendLogic(unittest.TestCase):
         content = fmt_path.read_text(encoding="utf-8")
         self.assertIn("formatRelativeTime", content)
         self.assertIn("formatCategory", content)
+        self.assertIn("Number.isNaN", content)
+
+    def test_taskboard_escapes_interpolated_fields(self):
+        board_path = Path(__file__).resolve().parent.parent / "src" / "frontend" / "js" / "components" / "taskBoard.js"
+        content = board_path.read_text(encoding="utf-8")
+        self.assertIn("escapeHTML(formatDate", content)
+        self.assertIn("escapeHTML(catInfo.class)", content)
 
     def test_analytics_sanitizes_history_entries(self):
         analytics_path = Path(__file__).resolve().parent.parent / "src" / "frontend" / "js" / "components" / "analytics.js"
