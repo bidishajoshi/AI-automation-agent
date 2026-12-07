@@ -17,32 +17,46 @@ export class Dashboard {
       return;
     }
 
-    if (this.healthElem && metrics.health !== undefined) {
-      this.healthElem.textContent = `${metrics.health}%`;
+    const healthVal = Number(metrics.health);
+    const hasValidHealth = metrics.health !== undefined && Number.isFinite(healthVal);
+
+    if (this.healthElem && hasValidHealth) {
+      this.healthElem.textContent = `${healthVal}%`;
     }
 
     const healthTrend = qs('#cardHealth .stat-trend');
-    if (healthTrend && metrics.health !== undefined) {
-      if (metrics.health >= 100) {
+    const pillLabel = qs('#systemHealthPill .status-label');
+    if (healthTrend && hasValidHealth) {
+      if (healthVal >= 100) {
         healthTrend.textContent = 'All Tests Passing';
         healthTrend.className = 'stat-trend positive';
-      } else if (metrics.health >= 80) {
+        if (pillLabel) pillLabel.textContent = 'Autonomous Agent: Active';
+      } else if (healthVal >= 80) {
         healthTrend.textContent = 'Degraded Health';
         healthTrend.className = 'stat-trend neutral';
+        if (pillLabel) pillLabel.textContent = 'Autonomous Agent: Degraded';
       } else {
         healthTrend.textContent = 'Attention Required';
         healthTrend.className = 'stat-trend negative';
+        if (pillLabel) pillLabel.textContent = 'Autonomous Agent: Attention';
       }
     }
 
-    if (this.commitElem && metrics.commits !== undefined) {
-      this.commitElem.textContent = `${metrics.commits} / ${metrics.target || 4}`;
+    const commitsVal = Number(metrics.commits);
+    const targetVal = Number(metrics.target);
+    if (this.commitElem && metrics.commits !== undefined && Number.isFinite(commitsVal)) {
+      const safeTarget = Number.isFinite(targetVal) && targetVal > 0 ? targetVal : 4;
+      this.commitElem.textContent = `${commitsVal} / ${safeTarget}`;
     }
-    if (this.a11yElem && metrics.a11yScore !== undefined) {
-      this.a11yElem.textContent = `${metrics.a11yScore}%`;
+
+    const a11yVal = Number(metrics.a11yScore);
+    if (this.a11yElem && metrics.a11yScore !== undefined && Number.isFinite(a11yVal)) {
+      this.a11yElem.textContent = `${a11yVal}%`;
     }
-    if (this.latencyElem && metrics.latencyMs !== undefined) {
-      this.latencyElem.textContent = `${metrics.latencyMs}ms`;
+
+    const latencyVal = Number(metrics.latencyMs);
+    if (this.latencyElem && metrics.latencyMs !== undefined && Number.isFinite(latencyVal)) {
+      this.latencyElem.textContent = `${latencyVal}ms`;
     }
   }
 }

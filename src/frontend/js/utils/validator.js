@@ -39,10 +39,14 @@ export const validateTaskInput = (data) => {
     errors.priority = 'Invalid task priority';
   }
 
-  if (data.targetFile && typeof data.targetFile === 'string') {
-    const trimmed = data.targetFile.trim();
-    if (trimmed.includes('..') || /[<>:"|?*]/.test(trimmed)) {
-      errors.targetFile = 'Target file path contains invalid characters or traversal sequence';
+  if (data.targetFile !== undefined && data.targetFile !== null && data.targetFile !== '') {
+    if (typeof data.targetFile !== 'string') {
+      errors.targetFile = 'Target file path must be a string';
+    } else {
+      const trimmed = data.targetFile.trim();
+      if (trimmed.includes('..') || /^[\\/]/.test(trimmed) || /[<>:"|?*]/.test(trimmed)) {
+        errors.targetFile = 'Target file path contains invalid characters or traversal sequence';
+      }
     }
   }
 

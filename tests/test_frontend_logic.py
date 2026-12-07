@@ -38,6 +38,7 @@ class TestFrontendLogic(unittest.TestCase):
         self.assertIn("Input payload must be a non-null object", content)
         self.assertIn("RESPONSIVE_CSS", content)
         self.assertIn("ACCESSIBILITY", content)
+        self.assertIn("/^[\\\\/]/", content)
 
 
 
