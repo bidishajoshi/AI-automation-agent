@@ -68,6 +68,12 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('.form-error', comp_css)
         self.assertIn('aria-describedby="titleError"', self.html_content)
 
+    def test_layout_overflow_and_reduced_motion(self):
+        """Ensure flex container prevents horizontal overflow and supports reduced motion."""
+        layout_css = (self.root_dir / "src" / "frontend" / "css" / "layout.css").read_text(encoding="utf-8")
+        self.assertIn('min-width: 0;', layout_css)
+        self.assertIn('prefers-reduced-motion: reduce', self.responsive_css)
+
 
 if __name__ == "__main__":
     unittest.main()
