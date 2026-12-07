@@ -5,7 +5,13 @@
 export class ThemeManager {
   constructor() {
     this.storageKey = 'devpulse_theme';
-    this.currentTheme = localStorage.getItem(this.storageKey) || 'dark';
+    let savedTheme = null;
+    try {
+      savedTheme = localStorage.getItem(this.storageKey);
+    } catch {
+      // LocalStorage disabled or blocked in restricted contexts
+    }
+    this.currentTheme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark';
   }
 
   init() {

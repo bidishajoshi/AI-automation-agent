@@ -3,20 +3,22 @@
  */
 
 export const qs = (selector, parent = document) => {
+  if (!parent || typeof parent.querySelector !== 'function') return null;
   return parent.querySelector(selector);
 };
 
 export const qsa = (selector, parent = document) => {
+  if (!parent || typeof parent.querySelectorAll !== 'function') return [];
   return Array.from(parent.querySelectorAll(selector));
 };
 
 export const on = (element, event, handler, options = {}) => {
-  if (!element) return;
+  if (!element || typeof element.addEventListener !== 'function') return;
   element.addEventListener(event, handler, options);
 };
 
 export const escapeHTML = (str) => {
-  if (!str) return '';
+  if (str === null || str === undefined) return '';
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -29,17 +31,20 @@ export const showToast = (message, type = 'success', duration = 3000) => {
   const container = qs('#toastContainer');
   if (!container) return;
 
+  const allowedTypes = ['success', 'error', 'info', 'warning'];
+  const safeType = allowedTypes.includes(type) ? type : 'info';
   const toast = document.createElement('div');
-  toast.className = `toast toast-${type}`;
-  toast.textContent = message;
+  toast.className = `toast toast-${safeType}`;
+  toast.textContent = message == null ? '' : String(message);
 
   container.appendChild(toast);
 
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 3000;
   setTimeout(() => {
     toast.style.opacity = '0';
     toast.style.transform = 'translateY(10px)';
     setTimeout(() => toast.remove(), 250);
-  }, duration);
+  }, safeDuration);
 };
 
 export const createElementWithAttributes = (tag, attributes = {}, children = []) => {
