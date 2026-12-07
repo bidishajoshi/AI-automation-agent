@@ -4,6 +4,8 @@ Performance & File Integrity Unit Tests
 
 import unittest
 import ast
+import shutil
+import subprocess
 from pathlib import Path
 
 
@@ -14,7 +16,11 @@ class TestPerformanceAndIntegrity(unittest.TestCase):
 
     def test_python_syntax_all_files(self):
         """Ensure all Python source files compile without syntax errors."""
-        py_files = list(self.root_dir.glob("src/**/*.py")) + list(self.root_dir.glob("tests/**/*.py"))
+        py_files = (
+            list(self.root_dir.glob("src/**/*.py"))
+            + list(self.root_dir.glob("tests/**/*.py"))
+            + list(self.root_dir.glob(".github/agent/*.py"))
+        )
         self.assertGreater(len(py_files), 0)
         for py_file in py_files:
             content = py_file.read_text(encoding="utf-8")
@@ -22,6 +28,17 @@ class TestPerformanceAndIntegrity(unittest.TestCase):
                 ast.parse(content, filename=str(py_file))
             except SyntaxError as e:
                 self.fail(f"Syntax error in {py_file}: {e}")
+
+    def test_javascript_syntax_all_files(self):
+        """Verify all frontend JavaScript modules pass Node syntax checking when Node is available."""
+        node_bin = shutil.which("node")
+        if not node_bin:
+            return
+        js_files = list(self.root_dir.glob("src/frontend/js/**/*.js"))
+        self.assertGreater(len(js_files), 0)
+        for js_file in js_files:
+            res = subprocess.run([node_bin, "--check", str(js_file)], capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, f"JS syntax error in {js_file}: {res.stderr}")
 
     def test_file_sizes_within_reasonable_bounds(self):
         """Ensure no runaway single file bloat (>500KB) in src/."""

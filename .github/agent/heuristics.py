@@ -3,9 +3,7 @@ Heuristic Improvement Engine & Static Code Analysis
 Provides deterministic rule-based analysis and verified fallback improvements.
 """
 
-import os
-import re
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List
 from pathlib import Path
 
 
@@ -348,20 +346,6 @@ export const createElementWithAttributes = (tag, attributes = {}, children = [])
         new_content = content.strip() + "\n" + shimmer_css
         path.write_text(new_content, encoding="utf-8")
         return True
-
-    def _apply_backend_status_filter(self) -> bool:
-        path = self.workspace_root / "src" / "backend" / "handlers.py"
-        content = path.read_text(encoding="utf-8")
-        target = "def get_all_tasks() -> Tuple[int, Dict[str, Any]]:\n    return 200, [t.to_dict() for t in _TASKS_STORE]"
-        replacement = """def get_all_tasks(status_filter: Optional[str] = None) -> Tuple[int, List[Dict[str, Any]]]:
-    if status_filter:
-        filtered = [t.to_dict() for t in _TASKS_STORE if t.status == status_filter]
-        return 200, filtered
-    return 200, [t.to_dict() for t in _TASKS_STORE]"""
-        if target in content:
-            path.write_text(content.replace(target, replacement), encoding="utf-8")
-            return True
-        return False
 
     def _apply_test_expansion_a11y(self) -> bool:
         path = self.workspace_root / "tests" / "test_accessibility_and_css.py"
