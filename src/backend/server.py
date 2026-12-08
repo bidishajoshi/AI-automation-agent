@@ -15,7 +15,13 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from src.backend.handlers import get_all_tasks, create_task, get_system_metrics, get_commit_history
+from src.backend.handlers import (
+    get_all_tasks,
+    create_task,
+    update_task_status,
+    get_system_metrics,
+    get_commit_history,
+)
 
 PORT = int(os.environ.get("PORT", 8000))
 FRONTEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "frontend"))
@@ -29,7 +35,7 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
 
@@ -53,31 +59,52 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
             # Fall back to serving static frontend
             super().do_GET()
 
+    def _read_json_body(self):
+        try:
+            content_length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self._send_json(400, {"error": "Invalid Content-Length header"})
+            return None
+
+        if content_length < 0 or content_length > MAX_BODY_BYTES:
+            self._send_json(413, {"error": "Request body too large or invalid"})
+            return None
+
+        body = self.rfile.read(content_length) if content_length > 0 else b""
+        try:
+            payload = json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._send_json(400, {"error": "Invalid JSON body"})
+            return None
+
+        if not isinstance(payload, dict):
+            self._send_json(400, {"error": "JSON body must be an object"})
+            return None
+        return payload
+
     def do_POST(self):
         parsed = urlparse(self.path)
         if parsed.path == "/api/tasks":
-            try:
-                content_length = int(self.headers.get("Content-Length", "0"))
-            except ValueError:
-                self._send_json(400, {"error": "Invalid Content-Length header"})
+            payload = self._read_json_body()
+            if payload is None:
                 return
-
-            if content_length < 0 or content_length > MAX_BODY_BYTES:
-                self._send_json(413, {"error": "Request body too large or invalid"})
-                return
-
-            body = self.rfile.read(content_length) if content_length > 0 else b""
-            try:
-                payload = json.loads(body.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError):
-                self._send_json(400, {"error": "Invalid JSON body"})
-                return
-
-            if not isinstance(payload, dict):
-                self._send_json(400, {"error": "JSON body must be an object"})
-                return
-
             status, data = create_task(payload)
+            self._send_json(status, data)
+        else:
+            self._send_json(404, {"error": "Endpoint not found"})
+
+    def do_PATCH(self):
+        parsed = urlparse(self.path)
+        prefix = "/api/tasks/"
+        if parsed.path.startswith(prefix) and len(parsed.path) > len(prefix):
+            task_id = parsed.path[len(prefix):].strip("/")
+            if not task_id or "/" in task_id:
+                self._send_json(400, {"error": "Invalid task identifier"})
+                return
+            payload = self._read_json_body()
+            if payload is None:
+                return
+            status, data = update_task_status(task_id, payload)
             self._send_json(status, data)
         else:
             self._send_json(404, {"error": "Endpoint not found"})
@@ -88,7 +115,7 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
         try:

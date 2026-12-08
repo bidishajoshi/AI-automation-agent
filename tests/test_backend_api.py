@@ -4,7 +4,13 @@ Backend API Unit Tests
 
 import unittest
 from src.backend.models import TaskModel, SystemMetrics
-from src.backend.handlers import get_all_tasks, create_task, get_system_metrics, get_commit_history
+from src.backend.handlers import (
+    get_all_tasks,
+    create_task,
+    update_task_status,
+    get_system_metrics,
+    get_commit_history,
+)
 
 
 class TestBackendApi(unittest.TestCase):
@@ -66,6 +72,20 @@ class TestBackendApi(unittest.TestCase):
         self.assertIsInstance(history, list)
         self.assertGreaterEqual(len(history), 1)
         self.assertIn("commitHash", history[0])
+
+    def test_update_task_status_lifecycle(self):
+        status_ok, updated = update_task_status("task-104", {"status": "in_progress"})
+        self.assertEqual(status_ok, 200)
+        self.assertEqual(updated["status"], "IN_PROGRESS")
+
+        status_bad, _ = update_task_status("task-104", {"status": "INVALID_STAGE"})
+        self.assertEqual(status_bad, 400)
+
+        status_missing, _ = update_task_status("task-999999", {"status": "DONE"})
+        self.assertEqual(status_missing, 404)
+
+        # Restore original status for test isolation
+        update_task_status("task-104", {"status": "TODO"})
 
 
 if __name__ == "__main__":

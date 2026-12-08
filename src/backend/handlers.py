@@ -4,6 +4,7 @@ DevPulse Backend Route Handlers & Business Logic
 
 import json
 import os
+from datetime import datetime, timezone
 from typing import Dict, Any, List, Tuple, Optional
 from src.backend.models import TaskModel, SystemMetrics
 
@@ -55,6 +56,7 @@ VALID_CATEGORIES = {
     "BUG_FIX",
 }
 VALID_PRIORITIES = {"HIGH", "MEDIUM", "LOW"}
+VALID_STATUSES = {"TODO", "IN_PROGRESS", "VALIDATING", "DONE"}
 
 
 def _next_task_id() -> str:
@@ -112,6 +114,24 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
     return 201, new_task.to_dict()
 
 
+def update_task_status(task_id: str, payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+    if not isinstance(payload, dict):
+        return 400, {"error": "Task update payload must be a JSON object"}
+
+    raw_status = payload.get("status")
+    new_status = raw_status.strip().upper() if isinstance(raw_status, str) else ""
+    if new_status not in VALID_STATUSES:
+        return 400, {"error": "Invalid task status"}
+
+    for task in _TASKS_STORE:
+        if task.id == task_id:
+            task.status = new_status
+            task.updated_at = datetime.now(timezone.utc).isoformat()
+            return 200, task.to_dict()
+
+    return 404, {"error": f"Task '{task_id}' not found"}
+
+
 def get_system_metrics() -> Tuple[int, Dict[str, Any]]:
     return 200, _METRICS_STORE.to_dict()
 
@@ -131,7 +151,7 @@ def get_commit_history() -> Tuple[int, List[Dict[str, Any]]]:
                         "filePath": t.get("file_path", ""),
                         "commitHash": t.get("commit_hash", "")
                     }
-                    for t in tasks
+                    for t in reversed(tasks)
                 ]
                 return 200, formatted
         except Exception:
