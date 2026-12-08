@@ -62,8 +62,12 @@ class App {
         const view = link.dataset.view;
         this.switchView(view);
 
-        navLinks.forEach(l => l.classList.remove('active'));
+        navLinks.forEach(l => {
+          l.classList.remove('active');
+          l.removeAttribute('aria-current');
+        });
         link.classList.add('active');
+        link.setAttribute('aria-current', 'page');
 
         // Close sidebar on mobile
         if (sidebar) {
@@ -129,21 +133,24 @@ class App {
       }
     };
 
-    const closeModal = () => {
+    const closeModal = (restoreFocus = true) => {
       if (modal) {
         modal.classList.remove('open');
         modal.setAttribute('aria-hidden', 'true');
         clearErrors();
         if (form) form.reset();
+        if (restoreFocus && openBtn) openBtn.focus();
       }
     };
 
+    this._closeTaskModal = closeModal;
+
     if (openBtn) on(openBtn, 'click', openModal);
-    if (closeBtn) on(closeBtn, 'click', closeModal);
-    if (cancelBtn) on(cancelBtn, 'click', closeModal);
+    if (closeBtn) on(closeBtn, 'click', () => closeModal(true));
+    if (cancelBtn) on(cancelBtn, 'click', () => closeModal(true));
     if (modal) {
       on(modal, 'click', (e) => {
-        if (e.target === modal) closeModal();
+        if (e.target === modal) closeModal(true);
       });
     }
 
@@ -197,14 +204,27 @@ class App {
     const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
     const priority = priorityFilter ? priorityFilter.value : 'ALL';
 
-    const filtered = this.tasks.filter(t => {
+    const filteredTasks = this.tasks.filter(t => {
       if (!query) return true;
       const title = typeof t.title === 'string' ? t.title.toLowerCase() : '';
       const category = typeof t.category === 'string' ? t.category.toLowerCase() : '';
       return title.includes(query) || category.includes(query);
     });
 
-    this.taskBoard.renderTasks(filtered, priority);
+    this.taskBoard.renderTasks(filteredTasks, priority);
+
+    if (Array.isArray(this.history)) {
+      const filteredHistory = !query
+        ? this.history
+        : this.history.filter(entry => {
+            const desc = typeof entry.description === 'string' ? entry.description.toLowerCase() : '';
+            const cat = typeof entry.category === 'string' ? entry.category.toLowerCase() : '';
+            const filePath = typeof entry.filePath === 'string' ? entry.filePath.toLowerCase() : '';
+            const hash = typeof entry.commitHash === 'string' ? entry.commitHash.toLowerCase() : '';
+            return desc.includes(query) || cat.includes(query) || filePath.includes(query) || hash.includes(query);
+          });
+      this.analytics.renderHistory(filteredHistory);
+    }
   }
 
   setupSearch() {
@@ -227,10 +247,12 @@ class App {
       if (e.key === 'Escape') {
         const modal = qs('#taskModal');
         if (modal && modal.classList.contains('open')) {
-          modal.classList.remove('open');
-          modal.setAttribute('aria-hidden', 'true');
-          const form = qs('#taskForm');
-          if (form) form.reset();
+          if (typeof this._closeTaskModal === 'function') {
+            this._closeTaskModal(true);
+          } else {
+            modal.classList.remove('open');
+            modal.setAttribute('aria-hidden', 'true');
+          }
         }
         const sidebar = qs('#appSidebar');
         if (sidebar && sidebar.classList.contains('sidebar-open')) {

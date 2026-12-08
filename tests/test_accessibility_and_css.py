@@ -74,6 +74,10 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('min-width: 0;', layout_css)
         self.assertIn('prefers-reduced-motion: reduce', self.responsive_css)
 
+    def test_navigation_aria_current_present(self):
+        """Verify navigation links indicate the active page with aria-current."""
+        self.assertIn('aria-current="page"', self.html_content)
+
 
 if __name__ == "__main__":
     unittest.main()
