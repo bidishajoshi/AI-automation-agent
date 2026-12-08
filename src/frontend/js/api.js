@@ -88,6 +88,22 @@ export class ApiClient {
     }
   }
 
+  async _throwIfClientError(response) {
+    if (response.status === 400 || response.status === 404 || response.status === 422) {
+      let message = `HTTP ${response.status}`;
+      try {
+        const errBody = await response.json();
+        if (errBody && errBody.error) message = errBody.error;
+      } catch {
+        // Keep HTTP status message if error body is non-JSON
+      }
+      const clientErr = new Error(message);
+      clientErr.isValidationError = true;
+      throw clientErr;
+    }
+    throw new Error(`HTTP ${response.status}`);
+  }
+
   async createTask(taskData) {
     try {
       const response = await this.fetchWithTimeout(`${this.baseUrl}/api/tasks`, {
@@ -96,19 +112,7 @@ export class ApiClient {
         body: JSON.stringify(taskData)
       });
       if (!response.ok) {
-        if (response.status === 400 || response.status === 422) {
-          let message = `HTTP ${response.status}`;
-          try {
-            const errBody = await response.json();
-            if (errBody && errBody.error) message = errBody.error;
-          } catch {
-            // Keep HTTP status message if error body is non-JSON
-          }
-          const validationErr = new Error(message);
-          validationErr.isValidationError = true;
-          throw validationErr;
-        }
-        throw new Error(`HTTP ${response.status}`);
+        await this._throwIfClientError(response);
       }
       return await response.json();
     } catch (err) {
@@ -125,6 +129,39 @@ export class ApiClient {
       };
       this.mockTasks.unshift(newTask);
       return newTask;
+    }
+  }
+
+  async updateTaskStatus(taskId, status) {
+    if (!taskId || !status) {
+      const err = new Error('Task ID and status are required');
+      err.isValidationError = true;
+      throw err;
+    }
+
+    try {
+      const encodedId = encodeURIComponent(String(taskId));
+      const response = await this.fetchWithTimeout(`${this.baseUrl}/api/tasks/${encodedId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      if (!response.ok) {
+        await this._throwIfClientError(response);
+      }
+      return await response.json();
+    } catch (err) {
+      if (err && err.isValidationError) {
+        throw err;
+      }
+      // Local fallback when offline or running statically without API server
+      const existing = this.mockTasks.find(t => t.id === taskId);
+      if (existing) {
+        existing.status = status;
+        existing.updatedAt = new Date().toISOString();
+        return existing;
+      }
+      return { id: taskId, status, updatedAt: new Date().toISOString() };
     }
   }
 
