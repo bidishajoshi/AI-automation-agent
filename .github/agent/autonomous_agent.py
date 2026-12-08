@@ -319,6 +319,13 @@ class AutonomousContributionAgent:
             return self.call_openai_api(prompt)
         return None
 
+    @staticmethod
+    def _is_safe_replacement_size(original: str, updated: str) -> bool:
+        """Reject suspicious replacements that shrink existing content by >40%."""
+        if not original:
+            return bool(updated)
+        return len(updated) >= len(original) * 0.6
+
     def _attempt_self_correction(
         self, target_file: Path, rel_path: str, current_content: str, error_output: str
     ) -> bool:
@@ -326,10 +333,13 @@ class AutonomousContributionAgent:
         if not (self.api_key_gemini or self.api_key_openai):
             return False
 
+        if len(current_content) > 24000:
+            return False
+
         prompt = SELF_CORRECTION_PROMPT_TEMPLATE.format(
             file_path=rel_path,
             error_output=error_output[:2000],
-            current_content=current_content[:4000],
+            current_content=current_content,
         )
         resp = self.call_ai_provider(prompt)
         if not resp or not resp.get("success"):
@@ -337,6 +347,9 @@ class AutonomousContributionAgent:
 
         corrected = resp.get("full_corrected_content", "")
         if not self.is_meaningful_change(current_content, corrected):
+            return False
+        if not self._is_safe_replacement_size(current_content, corrected):
+            print(f"[SAFEGUARD] Rejecting truncated self-correction for {rel_path}")
             return False
 
         target_file.write_text(corrected, encoding="utf-8")
@@ -371,11 +384,14 @@ class AutonomousContributionAgent:
         elif "original_snippet" in task and "improved_snippet" in task:
             snippet_orig = task["original_snippet"]
             snippet_new = task["improved_snippet"]
-            if snippet_orig and snippet_orig in original_content:
+            match_count = original_content.count(snippet_orig) if snippet_orig else 0
+            if match_count == 1:
                 new_content = original_content.replace(snippet_orig, snippet_new, 1)
                 if self.is_meaningful_change(original_content, new_content):
                     target_file.write_text(new_content, encoding="utf-8")
                     applied = True
+            elif match_count > 1:
+                print(f"[WARN] Ambiguous snippet matched {match_count} times in {file_path_str}; skipping.")
             else:
                 print(f"[WARN] Original snippet not found in {file_path_str}")
 
@@ -626,11 +642,16 @@ class AutonomousContributionAgent:
         if not self.dry_run and committed_count > 0:
             self._save_json(self.memory_path, self.memory)
             report_rel = report_file.relative_to(self.workspace_root).as_posix()
-            self.run_command(["git", "add", ".github/agent_memory.json", report_rel])
-            today_str = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
-            self.run_command(
-                ["git", "commit", "-m", f"chore(agent): update autonomous memory and daily report for {today_str}"]
-            )
+            add_code, _, add_err = self.run_command(["git", "add", ".github/agent_memory.json", report_rel])
+            if add_code == 0:
+                today_str = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+                commit_code, _, commit_err = self.run_command(
+                    ["git", "commit", "-m", f"chore(agent): update autonomous memory and daily report for {today_str}"]
+                )
+                if commit_code != 0:
+                    print(f"[WARN] Failed committing daily report/memory: {commit_err.strip()}")
+            else:
+                print(f"[WARN] Failed staging daily report/memory: {add_err.strip()}")
         elif not self.dry_run:
             # Keep memory clean if 0 commits were made so working tree stays clean
             self.run_command(["git", "checkout", "--", ".github/agent_memory.json"])

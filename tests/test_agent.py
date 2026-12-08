@@ -70,6 +70,13 @@ class TestAutonomousAgent(unittest.TestCase):
         self.assertIn('"x-goog-api-key"', agent_src)
         self.assertNotIn("?key={self.api_key_gemini}", agent_src)
 
+    def test_safe_replacement_size_rejects_truncation(self):
+        original = "x = 1\n" * 50
+        truncated = "x = 2\n" * 10
+        safe_update = "x = 2\n" * 48
+        self.assertFalse(self.agent._is_safe_replacement_size(original, truncated))
+        self.assertTrue(self.agent._is_safe_replacement_size(original, safe_update))
+
 
 if __name__ == "__main__":
     unittest.main()
