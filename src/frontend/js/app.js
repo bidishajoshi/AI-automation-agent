@@ -27,6 +27,7 @@ class App {
     this.setupSearch();
     this.setupFilters();
     this.setupKeyboardShortcuts();
+    this.taskBoard.bindInteractions(() => this.refreshData());
     await this.refreshData();
   }
 

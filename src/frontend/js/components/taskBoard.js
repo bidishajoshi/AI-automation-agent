@@ -2,12 +2,16 @@
  * Task Board (Kanban) Component
  */
 
-import { qs, escapeHTML } from '../utils/dom.js';
+import { qs, showToast, escapeHTML } from '../utils/dom.js';
 import { formatCategory, formatDate } from '../utils/formatters.js';
+
+const STAGE_ORDER = ['TODO', 'IN_PROGRESS', 'VALIDATING', 'DONE'];
 
 export class TaskBoard {
   constructor(api) {
     this.api = api;
+    this.container = qs('#kanbanContainer');
+    this.pendingIds = new Set();
     this.columns = {
       TODO: qs('#todoCards'),
       IN_PROGRESS: qs('#progressCards'),
@@ -20,6 +24,47 @@ export class TaskBoard {
       VALIDATING: qs('#validatingCounter'),
       DONE: qs('#doneCounter')
     };
+  }
+
+  bindInteractions(onTaskUpdated) {
+    if (!this.container) return;
+
+    const handleActivate = async (card) => {
+      const taskId = card.dataset.taskId;
+      const currentStatus = card.dataset.status || 'TODO';
+      if (!taskId || this.pendingIds.has(taskId)) return;
+
+      const idx = STAGE_ORDER.indexOf(currentStatus);
+      const nextStatus = STAGE_ORDER[(idx + 1) % STAGE_ORDER.length];
+
+      this.pendingIds.add(taskId);
+      try {
+        await this.api.updateTaskStatus(taskId, nextStatus);
+        showToast(`Moved task to ${nextStatus.replace('_', ' ')}`);
+        if (typeof onTaskUpdated === 'function') {
+          await onTaskUpdated();
+        }
+      } catch (err) {
+        const msg = err && err.message ? err.message : 'Unable to update task status';
+        showToast(msg, 'error');
+      } finally {
+        this.pendingIds.delete(taskId);
+      }
+    };
+
+    this.container.addEventListener('click', (e) => {
+      const card = e.target && typeof e.target.closest === 'function' ? e.target.closest('.task-card') : null;
+      if (card) handleActivate(card);
+    });
+
+    this.container.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const card = e.target && typeof e.target.closest === 'function' ? e.target.closest('.task-card') : null;
+      if (card) {
+        e.preventDefault();
+        handleActivate(card);
+      }
+    });
   }
 
   renderTasks(tasks, priorityFilter = 'ALL') {
@@ -49,7 +94,11 @@ export class TaskBoard {
 
       const card = document.createElement('div');
       card.className = 'task-card';
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
       card.dataset.taskId = task.id || '';
+      card.dataset.status = status;
+      card.setAttribute('aria-label', `${task.title || 'Task'} (${status}), click or press Enter to advance stage`);
 
       const catInfo = formatCategory(task.category);
       const formattedDate = escapeHTML(formatDate(task.updatedAt || task.createdAt));

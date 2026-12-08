@@ -4,7 +4,6 @@ Ensures frontend data formatting and validation constraints are upheld.
 """
 
 import unittest
-import re
 from pathlib import Path
 
 
@@ -54,6 +53,8 @@ class TestFrontendLogic(unittest.TestCase):
         content = board_path.read_text(encoding="utf-8")
         self.assertIn("escapeHTML(formatDate", content)
         self.assertIn("escapeHTML(catInfo.class)", content)
+        self.assertIn("bindInteractions", content)
+        self.assertIn("card.tabIndex = 0", content)
 
     def test_analytics_sanitizes_history_entries(self):
         analytics_path = Path(__file__).resolve().parent.parent / "src" / "frontend" / "js" / "components" / "analytics.js"
