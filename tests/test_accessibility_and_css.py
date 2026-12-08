@@ -78,6 +78,13 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         """Verify navigation links indicate the active page with aria-current."""
         self.assertIn('aria-current="page"', self.html_content)
 
+    def test_light_theme_contrast_and_modal_scroll(self):
+        """Ensure light-theme badge contrast overrides and modal viewport scroll exist."""
+        comp_css = (self.root_dir / "src" / "frontend" / "css" / "components.css").read_text(encoding="utf-8")
+        self.assertIn('body[data-theme="light"] .cat-responsive', comp_css)
+        self.assertIn('max-height: 90vh;', comp_css)
+        self.assertNotIn('--text-muted: #94a3b8;', self.base_css)
+
 
 if __name__ == "__main__":
     unittest.main()
