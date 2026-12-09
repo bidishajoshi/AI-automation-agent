@@ -34,6 +34,11 @@ export class ThemeManager {
 
   applyTheme(theme) {
     document.body.setAttribute('data-theme', theme);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'dark' ? '#0f172a' : '#f8fafc');
+    }
+
     const toggleBtn = document.getElementById('themeToggleBtn');
     if (toggleBtn) {
       const nextTheme = theme === 'dark' ? 'light' : 'dark';

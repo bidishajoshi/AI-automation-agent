@@ -243,6 +243,12 @@
   transform: translateY(-1px);
 }
 
+.task-card:focus-visible {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.28);
+}
+
 .task-category {
   display: inline-block;
   font-size: 0.6875rem;
