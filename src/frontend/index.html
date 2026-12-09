@@ -272,12 +272,12 @@
             <table class="data-table" id="historyTable" aria-label="Commit and Task History">
               <thead>
                 <tr>
-                  <th>Timestamp</th>
-                  <th>Category</th>
-                  <th>Task Description</th>
-                  <th>Target File</th>
-                  <th>Test Status</th>
-                  <th>Commit Hash</th>
+                  <th scope="col">Timestamp</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Task Description</th>
+                  <th scope="col">Target File</th>
+                  <th scope="col">Test Status</th>
+                  <th scope="col">Commit Hash</th>
                 </tr>
               </thead>
               <tbody id="historyTableBody">
@@ -327,7 +327,8 @@
 
           <div class="form-group">
             <label for="taskTargetFile">Target File (Optional)</label>
-            <input type="text" id="taskTargetFile" class="form-input" placeholder="e.g., src/frontend/css/responsive.css">
+            <input type="text" id="taskTargetFile" class="form-input" placeholder="e.g., src/frontend/css/responsive.css" aria-describedby="targetFileError">
+            <span class="form-error" id="targetFileError" role="alert"></span>
           </div>
 
           <div class="modal-footer">

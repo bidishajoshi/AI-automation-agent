@@ -85,6 +85,11 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('max-height: 90vh;', comp_css)
         self.assertNotIn('--text-muted: #94a3b8;', self.base_css)
 
+    def test_table_headers_have_col_scope(self):
+        """Verify data table header cells declare scope=col for screen readers."""
+        self.assertIn('<th scope="col">Timestamp</th>', self.html_content)
+        self.assertIn('aria-describedby="targetFileError"', self.html_content)
+
 
 if __name__ == "__main__":
     unittest.main()

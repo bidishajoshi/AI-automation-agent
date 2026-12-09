@@ -3,6 +3,7 @@
  */
 
 import { escapeHTML } from '../utils/dom.js';
+import { formatDate } from '../utils/formatters.js';
 
 export class Analytics {
   constructor() {
@@ -24,7 +25,9 @@ export class Analytics {
     entries.forEach(entry => {
       if (!entry || typeof entry !== 'object') return;
       const row = document.createElement('tr');
-      const timestamp = escapeHTML(entry.timestamp || 'N/A');
+      const rawTimestamp = entry.timestamp || 'N/A';
+      const timestamp = escapeHTML(formatDate(rawTimestamp));
+      const rawTimestampEscaped = escapeHTML(rawTimestamp);
       const category = escapeHTML(entry.category || 'GENERAL');
       const description = escapeHTML(entry.description || '');
       const filePath = escapeHTML(entry.filePath || '');
@@ -32,7 +35,7 @@ export class Analytics {
       const commitHash = escapeHTML(rawHash);
 
       row.innerHTML = `
-        <td>${timestamp}</td>
+        <td title="${rawTimestampEscaped}">${timestamp}</td>
         <td><span class="badge">${category}</span></td>
         <td>${description}</td>
         <td><code>${filePath}</code></td>
