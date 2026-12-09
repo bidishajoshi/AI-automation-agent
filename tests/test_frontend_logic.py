@@ -3,6 +3,8 @@ Frontend Logic & Validation Unit Tests
 Ensures frontend data formatting and validation constraints are upheld.
 """
 
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -61,6 +63,51 @@ class TestFrontendLogic(unittest.TestCase):
         content = analytics_path.read_text(encoding="utf-8")
         self.assertIn("escapeHTML", content)
         self.assertIn("Array.isArray", content)
+
+    def test_js_runtime_validator_formatters_and_escaping(self):
+        """Execute ES modules in Node to verify real runtime validation and escaping behavior."""
+        node_bin = shutil.which("node")
+        if not node_bin:
+            return
+
+        js_root = Path(__file__).resolve().parent.parent / "src" / "frontend" / "js"
+        val_uri = (js_root / "utils" / "validator.js").as_uri()
+        fmt_uri = (js_root / "utils" / "formatters.js").as_uri()
+        dom_uri = (js_root / "utils" / "dom.js").as_uri()
+
+        script = f"""
+import assert from 'node:assert/strict';
+import {{ validateTaskInput, sanitizeInput }} from '{val_uri}';
+import {{ formatDate, formatRelativeTime, truncate }} from '{fmt_uri}';
+import {{ escapeHTML }} from '{dom_uri}';
+
+assert.equal(sanitizeInput('  <b>hi</b>  '), 'bhi/b');
+assert.equal(sanitizeInput(null), '');
+
+const ok = validateTaskInput({{
+  title: 'Improve mobile accessibility contrast',
+  category: 'ACCESSIBILITY',
+  priority: 'HIGH',
+  targetFile: 'src/frontend/css/base.css'
+}});
+assert.equal(ok.isValid, true);
+
+assert.equal(validateTaskInput(null).isValid, false);
+assert.equal(validateTaskInput({{ title: 'abc', category: 'ACCESSIBILITY', priority: 'HIGH' }}).isValid, false);
+assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: '/etc/passwd' }}).isValid, false);
+assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: '../secret.env' }}).isValid, false);
+
+assert.notEqual(formatDate('not-a-date'), 'Invalid Date');
+assert.equal(formatRelativeTime('not-a-date'), 'recently');
+assert.equal(truncate('abcdef', 3), 'abc...');
+
+assert.equal(escapeHTML(0), '0');
+assert.equal(escapeHTML('<script>"x"</script>'), '&lt;script&gt;&quot;x&quot;&lt;/script&gt;');
+console.log('JS_RUNTIME_OK');
+"""
+        res = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, f"Node runtime assertion failed:\n{res.stderr}\n{res.stdout}")
+        self.assertIn("JS_RUNTIME_OK", res.stdout)
 
 
 if __name__ == "__main__":
