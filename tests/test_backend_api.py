@@ -2,9 +2,16 @@
 Backend API Unit Tests
 """
 
+import json
+import threading
 import unittest
+import urllib.error
+import urllib.request
+from http.server import HTTPServer
 from src.backend.models import TaskModel, SystemMetrics
+from src.backend.server import DevPulseHandler
 from src.backend.handlers import (
+    _TASKS_STORE,
     get_all_tasks,
     create_task,
     update_task_status,
@@ -86,6 +93,41 @@ class TestBackendApi(unittest.TestCase):
 
         # Restore original status for test isolation
         update_task_status("task-104", {"status": "TODO"})
+
+    def test_http_server_routes_roundtrip(self):
+        initial_count = len(_TASKS_STORE)
+        srv = HTTPServer(("127.0.0.1", 0), DevPulseHandler)
+        port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertEqual(json.loads(resp.read().decode())["status"], "healthy")
+
+            req_bad = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/tasks",
+                data=json.dumps({"title": "Valid task title", "targetFile": "/etc/passwd"}).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(req_bad, timeout=5)
+            self.assertEqual(ctx.exception.code, 400)
+
+            req_ok = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/tasks",
+                data=json.dumps({"title": "Roundtrip HTTP task", "priority": "low"}).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req_ok, timeout=5) as created:
+                self.assertEqual(created.status, 201)
+                body = json.loads(created.read().decode())
+                self.assertEqual(body["priority"], "LOW")
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            del _TASKS_STORE[initial_count:]
 
 
 if __name__ == "__main__":

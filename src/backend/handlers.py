@@ -86,11 +86,13 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
     if not title or len(title) < 5:
         return 400, {"error": "Task title must be at least 5 characters long"}
 
-    category = payload.get("category", "RESPONSIVE_CSS")
+    raw_category = payload.get("category", "RESPONSIVE_CSS")
+    category = raw_category.strip().upper() if isinstance(raw_category, str) else ""
     if category not in VALID_CATEGORIES:
         return 400, {"error": "Invalid task category selected"}
 
-    priority = payload.get("priority", "MEDIUM")
+    raw_priority = payload.get("priority", "MEDIUM")
+    priority = raw_priority.strip().upper() if isinstance(raw_priority, str) else ""
     if priority not in VALID_PRIORITIES:
         return 400, {"error": "Invalid task priority"}
 
@@ -99,8 +101,8 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
         if not isinstance(target_file, str):
             return 400, {"error": "targetFile must be a string"}
         target_file = target_file.strip() or None
-        if target_file and ".." in target_file:
-            return 400, {"error": "Target file path contains traversal sequence"}
+        if target_file and (".." in target_file or target_file.startswith(("/", "\\")) or ":" in target_file):
+            return 400, {"error": "Target file path contains invalid characters or traversal sequence"}
 
     new_task = TaskModel(
         id=_next_task_id(),
