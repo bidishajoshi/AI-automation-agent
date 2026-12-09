@@ -97,15 +97,31 @@ class App {
   switchView(view) {
     const dashboardSection = qs('#dashboardSection');
     const historySection = qs('#historySection');
+    const mainContent = qs('#mainContent');
 
     if (view === 'dashboard' || view === 'tasks') {
       if (dashboardSection) dashboardSection.style.display = 'block';
       if (historySection) historySection.style.display = 'none';
+      if (view === 'tasks') {
+        const kanban = qs('#kanbanContainer');
+        if (kanban && typeof kanban.scrollIntoView === 'function') {
+          kanban.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } else if (mainContent) {
+        mainContent.scrollTop = 0;
+      }
     } else if (view === 'history' || view === 'analytics') {
       if (dashboardSection) dashboardSection.style.display = 'none';
       if (historySection) {
         historySection.style.display = 'block';
-        if (this.history) this.analytics.renderHistory(this.history);
+        const historyHeading = qs('#historySection .section-title');
+        if (historyHeading) {
+          historyHeading.textContent = view === 'analytics'
+            ? 'Analytics & Execution Telemetry'
+            : 'Autonomous Execution Log';
+        }
+        if (mainContent) mainContent.scrollTop = 0;
+        this.applyTaskFilters();
       }
     }
   }
@@ -118,11 +134,15 @@ class App {
     const form = qs('#taskForm');
     const titleInput = qs('#taskTitleInput');
     const titleError = qs('#titleError');
+    const targetFileInput = qs('#taskTargetFile');
+    const targetFileError = qs('#targetFileError');
     const saveBtn = qs('#saveTaskBtn');
 
     const clearErrors = () => {
       if (titleError) titleError.textContent = '';
       if (titleInput) titleInput.removeAttribute('aria-invalid');
+      if (targetFileError) targetFileError.textContent = '';
+      if (targetFileInput) targetFileInput.removeAttribute('aria-invalid');
     };
 
     const openModal = () => {
@@ -162,7 +182,6 @@ class App {
 
         const categorySelect = qs('#taskCategorySelect');
         const prioritySelect = qs('#taskPrioritySelect');
-        const targetFileInput = qs('#taskTargetFile');
 
         const payload = {
           title: titleInput ? titleInput.value.trim() : '',
@@ -177,6 +196,10 @@ class App {
           if (titleError && validation.errors.title) {
             titleError.textContent = validation.errors.title;
             if (titleInput) titleInput.setAttribute('aria-invalid', 'true');
+          }
+          if (targetFileError && validation.errors.targetFile) {
+            targetFileError.textContent = validation.errors.targetFile;
+            if (targetFileInput) targetFileInput.setAttribute('aria-invalid', 'true');
           }
           showToast(msg, 'error');
           return;
@@ -262,9 +285,11 @@ class App {
           if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
         }
       } else if (e.key === '/' && !isEditable) {
-        e.preventDefault();
         const search = qs('#globalSearch');
-        if (search) search.focus();
+        if (search && search.offsetParent !== null) {
+          e.preventDefault();
+          search.focus();
+        }
       }
     });
   }
