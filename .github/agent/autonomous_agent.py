@@ -143,20 +143,26 @@ class AutonomousContributionAgent:
 
     def is_protected_path(self, rel_path: str) -> bool:
         """Return True if rel_path matches any protected path or escapes the workspace."""
-        normalized = re.sub(r"^(?:\./)+", "", rel_path.replace("\\", "/"))
-        if not normalized or normalized.startswith("/") or ".." in Path(normalized).parts:
+        normalized = re.sub(r"^(?:\./)+", "", str(rel_path).strip().replace("\\", "/"))
+        if (
+            not normalized
+            or normalized.startswith("/")
+            or bool(re.match(r"^[a-zA-Z]:", normalized))
+            or ".." in Path(normalized).parts
+        ):
             return True
 
+        normalized_lower = normalized.lower()
         protected = self.config.get(
             "protected_paths",
             [".env", ".env.*", ".git", ".github/workflows", ".github/agent_memory.json", "reports/"],
         )
         for pattern in protected:
-            pat = pattern.replace("\\", "/").rstrip("/")
+            pat = pattern.replace("\\", "/").rstrip("/").lower()
             if pat.endswith("*"):
-                if normalized.startswith(pat[:-1]):
+                if normalized_lower.startswith(pat[:-1]):
                     return True
-            elif normalized == pat or normalized.startswith(f"{pat}/"):
+            elif normalized_lower == pat or normalized_lower.startswith(f"{pat}/"):
                 return True
         return False
 
@@ -367,7 +373,11 @@ class AutonomousContributionAgent:
             print(f"[SAFEGUARD] Refusing to modify protected path: {file_path_str}")
             return False
 
-        target_file = self.workspace_root / file_path_str
+        target_file = (self.workspace_root / file_path_str).resolve()
+        workspace_resolved = self.workspace_root.resolve()
+        if not target_file.is_relative_to(workspace_resolved):
+            print(f"[SAFEGUARD] Refusing path outside workspace root: {file_path_str}")
+            return False
         print(f"\n[TASK] Starting: {task.get('task_summary')}")
         print(f"       File: {file_path_str}")
         print(f"       Category: {task.get('category')}")

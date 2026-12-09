@@ -20,8 +20,11 @@ class TestAutonomousAgent(unittest.TestCase):
     def test_protected_paths_blocked(self):
         blocked = [
             ".env",
+            ".ENV",
             ".env.production",
             ".git/HEAD",
+            "./.Git/config",
+            "C:/Windows/System32/drivers/etc/hosts",
             ".github/workflows/autonomous-dev-agent.yml",
             ".github/agent_memory.json",
             "reports/daily/2026-11-25.md",
