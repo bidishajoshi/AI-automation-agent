@@ -7,7 +7,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
-from http.server import HTTPServer
+from http.server import ThreadingHTTPServer
 from src.backend.models import TaskModel, SystemMetrics
 from src.backend.server import DevPulseHandler
 from src.backend.handlers import (
@@ -96,13 +96,25 @@ class TestBackendApi(unittest.TestCase):
 
     def test_http_server_routes_roundtrip(self):
         initial_count = len(_TASKS_STORE)
-        srv = HTTPServer(("127.0.0.1", 0), DevPulseHandler)
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), DevPulseHandler)
         port = srv.server_address[1]
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
                 self.assertEqual(json.loads(resp.read().decode())["status"], "healthy")
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/metrics", timeout=5) as metrics_resp:
+                self.assertEqual(metrics_resp.status, 200)
+                self.assertEqual(json.loads(metrics_resp.read().decode())["health"], 100)
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/history", timeout=5) as hist_resp:
+                self.assertEqual(hist_resp.status, 200)
+                self.assertGreaterEqual(len(json.loads(hist_resp.read().decode())), 1)
+
+            req_opt = urllib.request.Request(f"http://127.0.0.1:{port}/api/tasks", method="OPTIONS")
+            with urllib.request.urlopen(req_opt, timeout=5) as opt_resp:
+                self.assertEqual(opt_resp.status, 204)
 
             req_bad = urllib.request.Request(
                 f"http://127.0.0.1:{port}/api/tasks",
@@ -124,6 +136,16 @@ class TestBackendApi(unittest.TestCase):
                 self.assertEqual(created.status, 201)
                 body = json.loads(created.read().decode())
                 self.assertEqual(body["priority"], "LOW")
+
+            req_patch = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/tasks/{body['id']}",
+                data=json.dumps({"status": "DONE"}).encode(),
+                headers={"Content-Type": "application/json"},
+                method="PATCH",
+            )
+            with urllib.request.urlopen(req_patch, timeout=5) as patched:
+                self.assertEqual(patched.status, 200)
+                self.assertEqual(json.loads(patched.read().decode())["status"], "DONE")
         finally:
             srv.shutdown()
             srv.server_close()

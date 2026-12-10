@@ -7,7 +7,7 @@ Uses standard Python library (http.server) for zero external dependencies.
 import json
 import os
 import sys
-from http.server import SimpleHTTPRequestHandler, HTTPServer
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlparse, parse_qs
 
@@ -126,7 +126,7 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
 
 
 def run(port=PORT):
-    server = HTTPServer(("0.0.0.0", port), DevPulseHandler)
+    server = ThreadingHTTPServer(("0.0.0.0", port), DevPulseHandler)
     print(f"DevPulse running at http://localhost:{port}")
     try:
         server.serve_forever()
