@@ -26,19 +26,23 @@ export class Dashboard {
 
     const healthTrend = qs('#cardHealth .stat-trend');
     const pillLabel = qs('#systemHealthPill .status-label');
+    const pillDot = qs('#systemHealthPill .status-dot');
     if (healthTrend && hasValidHealth) {
       if (healthVal >= 100) {
         healthTrend.textContent = 'All Tests Passing';
         healthTrend.className = 'stat-trend positive';
         if (pillLabel) pillLabel.textContent = 'Autonomous Agent: Active';
+        if (pillDot) pillDot.className = 'status-dot status-healthy';
       } else if (healthVal >= 80) {
         healthTrend.textContent = 'Degraded Health';
         healthTrend.className = 'stat-trend neutral';
         if (pillLabel) pillLabel.textContent = 'Autonomous Agent: Degraded';
+        if (pillDot) pillDot.className = 'status-dot status-degraded';
       } else {
         healthTrend.textContent = 'Attention Required';
         healthTrend.className = 'stat-trend negative';
         if (pillLabel) pillLabel.textContent = 'Autonomous Agent: Attention';
+        if (pillDot) pillDot.className = 'status-dot status-danger';
       }
     }
 
