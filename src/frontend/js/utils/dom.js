@@ -35,30 +35,44 @@ export const showToast = (message, type = 'success', duration = 3000) => {
   const safeType = allowedTypes.includes(type) ? type : 'info';
   const toast = document.createElement('div');
   toast.className = `toast toast-${safeType}`;
+  toast.setAttribute('role', 'status');
   toast.textContent = message == null ? '' : String(message);
 
-  container.appendChild(toast);
-
-  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 3000;
-  setTimeout(() => {
+  let dismissed = false;
+  const dismissToast = () => {
+    if (dismissed) return;
+    dismissed = true;
     toast.style.opacity = '0';
     toast.style.transform = 'translateY(10px)';
     setTimeout(() => toast.remove(), 250);
-  }, safeDuration);
+  };
+
+  on(toast, 'click', dismissToast);
+  container.appendChild(toast);
+
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 3000;
+  setTimeout(dismissToast, safeDuration);
 };
 
 export const createElementWithAttributes = (tag, attributes = {}, children = []) => {
-  const el = document.createElement(tag);
-  Object.entries(attributes).forEach(([key, val]) => {
-    if (val !== undefined && val !== null) {
-      if (key === 'className') el.className = val;
-      else if (key === 'textContent') el.textContent = val;
-      else el.setAttribute(key, val);
-    }
-  });
-  children.forEach(child => {
-    if (typeof child === 'string') el.appendChild(document.createTextNode(child));
-    else if (child instanceof Node) el.appendChild(child);
-  });
+  if (typeof tag !== 'string' || !tag.trim()) {
+    throw new TypeError('Tag name must be a non-empty string');
+  }
+  const el = document.createElement(tag.trim());
+  if (attributes && typeof attributes === 'object') {
+    Object.entries(attributes).forEach(([key, val]) => {
+      if (val !== undefined && val !== null) {
+        if (key === 'className') el.className = String(val);
+        else if (key === 'textContent') el.textContent = String(val);
+        else el.setAttribute(key, String(val));
+      }
+    });
+  }
+  if (Array.isArray(children)) {
+    children.forEach(child => {
+      if (typeof child === 'string') el.appendChild(document.createTextNode(child));
+      else if (child instanceof Node) el.appendChild(child);
+    });
+  }
   return el;
 };

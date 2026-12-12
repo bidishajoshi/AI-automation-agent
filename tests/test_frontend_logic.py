@@ -82,6 +82,7 @@ import {{ formatDate, formatRelativeTime, truncate }} from '{fmt_uri}';
 import {{ escapeHTML }} from '{dom_uri}';
 
 assert.equal(sanitizeInput('  <b>hi</b>  '), 'bhi/b');
+assert.equal(sanitizeInput('clean\\u0000\\u0007text'), 'cleantext');
 assert.equal(sanitizeInput(null), '');
 
 const ok = validateTaskInput({{
@@ -94,6 +95,7 @@ assert.equal(ok.isValid, true);
 
 assert.equal(validateTaskInput(null).isValid, false);
 assert.equal(validateTaskInput({{ title: 'abc', category: 'ACCESSIBILITY', priority: 'HIGH' }}).isValid, false);
+assert.equal(validateTaskInput({{ title: 'a'.repeat(201), category: 'ACCESSIBILITY', priority: 'HIGH' }}).isValid, false);
 assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: '/etc/passwd' }}).isValid, false);
 assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: '../secret.env' }}).isValid, false);
 

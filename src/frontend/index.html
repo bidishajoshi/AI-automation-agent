@@ -299,7 +299,7 @@
         <form id="taskForm" class="modal-form" novalidate>
           <div class="form-group">
             <label for="taskTitleInput">Task Summary</label>
-            <input type="text" id="taskTitleInput" class="form-input" placeholder="e.g., Improve mobile responsive padding on cards" aria-describedby="titleError" required>
+            <input type="text" id="taskTitleInput" class="form-input" placeholder="e.g., Improve mobile responsive padding on cards" aria-describedby="titleError" maxlength="200" required>
             <span class="form-error" id="titleError" role="alert"></span>
           </div>
 
@@ -327,7 +327,7 @@
 
           <div class="form-group">
             <label for="taskTargetFile">Target File (Optional)</label>
-            <input type="text" id="taskTargetFile" class="form-input" placeholder="e.g., src/frontend/css/responsive.css" aria-describedby="targetFileError">
+            <input type="text" id="taskTargetFile" class="form-input" placeholder="e.g., src/frontend/css/responsive.css" aria-describedby="targetFileError" maxlength="260">
             <span class="form-error" id="targetFileError" role="alert"></span>
           </div>
 

@@ -4,7 +4,7 @@
 
 export const sanitizeInput = (text) => {
   if (typeof text !== 'string') return '';
-  return text.replace(/[<>]/g, '').trim();
+  return text.replace(/[\u0000-\u001F\u007F<>]/g, '').trim();
 };
 
 export const validateTaskInput = (data) => {
@@ -16,9 +16,12 @@ export const validateTaskInput = (data) => {
   }
 
   const errors = {};
+  const trimmedTitle = typeof data.title === 'string' ? data.title.trim() : '';
 
-  if (!data.title || typeof data.title !== 'string' || data.title.trim().length < 5) {
+  if (trimmedTitle.length < 5) {
     errors.title = 'Task title must be at least 5 characters long';
+  } else if (trimmedTitle.length > 200) {
+    errors.title = 'Task title must be at most 200 characters long';
   }
 
   const validCategories = [
@@ -44,7 +47,9 @@ export const validateTaskInput = (data) => {
       errors.targetFile = 'Target file path must be a string';
     } else {
       const trimmed = data.targetFile.trim();
-      if (trimmed.includes('..') || /^[\\/]/.test(trimmed) || /[<>:"|?*]/.test(trimmed)) {
+      if (trimmed.length > 260) {
+        errors.targetFile = 'Target file path must be at most 260 characters long';
+      } else if (trimmed.includes('..') || /^[\\/]/.test(trimmed) || /[<>:"|?*]/.test(trimmed)) {
         errors.targetFile = 'Target file path contains invalid characters or traversal sequence';
       }
     }
