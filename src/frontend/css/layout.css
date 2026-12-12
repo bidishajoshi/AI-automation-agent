@@ -98,6 +98,7 @@
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--success);
+  white-space: nowrap;
 }
 
 .status-dot {

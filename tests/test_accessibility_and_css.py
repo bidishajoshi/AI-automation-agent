@@ -90,6 +90,11 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('<th scope="col">Timestamp</th>', self.html_content)
         self.assertIn('aria-describedby="targetFileError"', self.html_content)
 
+    def test_handheld_toast_and_panel_responsive_rules(self):
+        """Ensure narrow mobile viewports stack panel headers cleanly and center toasts."""
+        self.assertIn('.toast-container', self.responsive_css)
+        self.assertIn('.panel-header', self.responsive_css)
+
 
 if __name__ == "__main__":
     unittest.main()

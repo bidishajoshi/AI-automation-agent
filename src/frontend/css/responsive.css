@@ -114,6 +114,22 @@
 
 /* Small Handhelds (< 480px) */
 @media (max-width: 480px) {
+  .panel-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--spacing-sm);
+  }
+
+  .panel-header .select-input {
+    width: 100%;
+  }
+
+  .toast-container {
+    left: var(--spacing-md);
+    right: var(--spacing-md);
+    bottom: var(--spacing-md);
+  }
+
   .modal-card {
     padding: var(--spacing-md);
   }
