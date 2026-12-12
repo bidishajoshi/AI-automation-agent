@@ -67,6 +67,15 @@ class TestBackendApi(unittest.TestCase):
         self.assertEqual(status_path, 400)
         self.assertIn("error", data_path)
 
+    def test_create_task_length_limits(self):
+        status_long_title, data_title = create_task({"title": "a" * 201})
+        self.assertEqual(status_long_title, 400)
+        self.assertIn("200", data_title["error"])
+
+        status_long_path, data_path = create_task({"title": "Valid task title", "targetFile": "src/" + ("x" * 260)})
+        self.assertEqual(status_long_path, 400)
+        self.assertIn("260", data_path["error"])
+
     def test_get_system_metrics(self):
         status, metrics = get_system_metrics()
         self.assertEqual(status, 200)

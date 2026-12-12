@@ -85,6 +85,8 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
     title = raw_title.strip() if isinstance(raw_title, str) else ""
     if not title or len(title) < 5:
         return 400, {"error": "Task title must be at least 5 characters long"}
+    if len(title) > 200:
+        return 400, {"error": "Task title must be at most 200 characters long"}
 
     raw_category = payload.get("category", "RESPONSIVE_CSS")
     category = raw_category.strip().upper() if isinstance(raw_category, str) else ""
@@ -101,6 +103,8 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
         if not isinstance(target_file, str):
             return 400, {"error": "targetFile must be a string"}
         target_file = target_file.strip() or None
+        if target_file and len(target_file) > 260:
+            return 400, {"error": "Target file path must be at most 260 characters long"}
         if target_file and (".." in target_file or target_file.startswith(("/", "\\")) or ":" in target_file):
             return 400, {"error": "Target file path contains invalid characters or traversal sequence"}
 
