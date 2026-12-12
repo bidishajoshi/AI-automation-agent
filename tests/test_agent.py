@@ -80,6 +80,19 @@ class TestAutonomousAgent(unittest.TestCase):
         self.assertFalse(self.agent._is_safe_replacement_size(original, truncated))
         self.assertTrue(self.agent._is_safe_replacement_size(original, safe_update))
 
+    def test_extract_provider_text_handles_empty_responses(self):
+        self.assertEqual(self.agent._extract_gemini_text({}), "")
+        self.assertEqual(self.agent._extract_gemini_text({"candidates": []}), "")
+        self.assertEqual(
+            self.agent._extract_gemini_text({"candidates": [{"content": {"parts": [{"text": "ok"}]}}]}),
+            "ok",
+        )
+        self.assertEqual(self.agent._extract_openai_text({}), "")
+        self.assertEqual(
+            self.agent._extract_openai_text({"choices": [{"message": {"content": "ok"}}]}),
+            "ok",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

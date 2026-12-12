@@ -243,6 +243,26 @@ class AutonomousContributionAgent:
         except json.JSONDecodeError:
             return None
 
+    @staticmethod
+    def _extract_gemini_text(data: Dict[str, Any]) -> str:
+        """Safely extract generated text from Gemini response payload."""
+        candidates = data.get("candidates")
+        if not isinstance(candidates, list) or not candidates:
+            return ""
+        parts = candidates[0].get("content", {}).get("parts", [])
+        if not isinstance(parts, list) or not parts:
+            return ""
+        return parts[0].get("text", "") if isinstance(parts[0], dict) else ""
+
+    @staticmethod
+    def _extract_openai_text(data: Dict[str, Any]) -> str:
+        """Safely extract message content from OpenAI response payload."""
+        choices = data.get("choices")
+        if not isinstance(choices, list) or not choices:
+            return ""
+        message = choices[0].get("message", {}) if isinstance(choices[0], dict) else {}
+        return message.get("content", "") if isinstance(message, dict) else ""
+
     def call_gemini_api(self, prompt: str) -> Optional[Dict[str, Any]]:
         """Call Gemini REST API with configured model and fallbacks."""
         if not self.api_key_gemini:
@@ -274,10 +294,13 @@ class AutonomousContributionAgent:
             try:
                 with urllib.request.urlopen(req, timeout=45) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
-                    text = data["candidates"][0]["content"]["parts"][0]["text"]
+                    text = self._extract_gemini_text(data)
                     parsed = self._parse_json_response(text)
                     if parsed is not None:
                         return parsed
+            except urllib.error.HTTPError as exc:
+                detail = exc.read().decode("utf-8", errors="replace")[:300]
+                print(f"[WARN] Gemini model '{model_name}' HTTP {exc.code}: {detail}")
             except Exception as exc:
                 print(f"[WARN] Gemini model '{model_name}' failed: {exc}")
         return None
@@ -309,8 +332,12 @@ class AutonomousContributionAgent:
         try:
             with urllib.request.urlopen(req, timeout=45) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
-                text = data["choices"][0]["message"]["content"]
+                text = self._extract_openai_text(data)
                 return self._parse_json_response(text)
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:300]
+            print(f"[WARN] OpenAI API HTTP {exc.code}: {detail}")
+            return None
         except Exception as exc:
             print(f"[WARN] OpenAI API call failed: {exc}")
             return None
