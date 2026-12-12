@@ -16,18 +16,24 @@ export class ApiClient {
   }
 
   async fetchWithRetry(url, options = {}, maxRetries = 2, delayMs = 500) {
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const method = (options && options.method ? String(options.method) : 'GET').toUpperCase();
+    const canRetryMethod = method === 'GET' || method === 'HEAD';
+    const retries = canRetryMethod ? Math.max(0, Math.min(maxRetries, 5)) : 0;
+    const baseDelay = Math.max(50, Math.min(delayMs, 5000));
+
+    for (let attempt = 0; attempt <= retries; attempt++) {
       try {
         const response = await this.fetchWithTimeout(url, options, 2000);
-        // Do not retry 4xx client errors
-        if (response.ok || (response.status >= 400 && response.status < 500)) {
+        const isTransient = response.status === 408 || response.status === 429 || response.status >= 500;
+        if (response.ok || !isTransient) {
           return response;
         }
-        if (attempt === maxRetries) throw new Error(`HTTP ${response.status}`);
+        if (attempt === retries) throw new Error(`HTTP ${response.status}`);
       } catch (err) {
-        if (attempt === maxRetries) throw err;
+        if (attempt === retries) throw err;
       }
-      await new Promise(r => setTimeout(r, delayMs * Math.pow(2, attempt)));
+      const waitMs = Math.min(baseDelay * Math.pow(2, attempt), 5000);
+      await new Promise(r => setTimeout(r, waitMs));
     }
   }
 
