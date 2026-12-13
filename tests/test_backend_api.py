@@ -177,7 +177,7 @@ class TestBackendApi(unittest.TestCase):
                 self.assertEqual(body["priority"], "LOW")
 
             req_patch = urllib.request.Request(
-                f"http://127.0.0.1:{port}/api/tasks/{body['id']}",
+                f"http://127.0.0.1:{port}/api/tasks/{body['id'].replace('-', '%2D')}",
                 data=json.dumps({"status": "DONE"}).encode(),
                 headers={"Content-Type": "application/json"},
                 method="PATCH",
@@ -185,6 +185,21 @@ class TestBackendApi(unittest.TestCase):
             with urllib.request.urlopen(req_patch, timeout=5) as patched:
                 self.assertEqual(patched.status, 200)
                 self.assertEqual(json.loads(patched.read().decode())["status"], "DONE")
+
+            with self.assertRaises(urllib.error.HTTPError) as unknown_ctx:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/api/unknown", timeout=5)
+            self.assertEqual(unknown_ctx.exception.code, 404)
+            self.assertEqual(json.loads(unknown_ctx.exception.read().decode())["error"], "Endpoint not found")
+
+            req_malformed = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/tasks",
+                data=b"{not-valid-json",
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as json_ctx:
+                urllib.request.urlopen(req_malformed, timeout=5)
+            self.assertEqual(json_ctx.exception.code, 400)
         finally:
             srv.shutdown()
             srv.server_close()

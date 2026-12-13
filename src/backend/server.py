@@ -9,7 +9,7 @@ import os
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, unquote
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if PROJECT_ROOT not in sys.path:
@@ -55,6 +55,8 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
             self._send_json(status, data)
         elif parsed.path == "/api/health":
             self._send_json(200, {"status": "healthy", "service": "DevPulse Backend"})
+        elif parsed.path.startswith("/api/"):
+            self._send_json(404, {"error": "Endpoint not found"})
         else:
             # Fall back to serving static frontend
             super().do_GET()
@@ -97,8 +99,8 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         prefix = "/api/tasks/"
         if parsed.path.startswith(prefix) and len(parsed.path) > len(prefix):
-            task_id = parsed.path[len(prefix):].strip("/")
-            if not task_id or "/" in task_id:
+            task_id = unquote(parsed.path[len(prefix):]).strip("/")
+            if not task_id or "/" in task_id or "\\" in task_id:
                 self._send_json(400, {"error": "Invalid task identifier"})
                 return
             payload = self._read_json_body()
