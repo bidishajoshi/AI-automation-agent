@@ -3,8 +3,10 @@ Unit Tests for Autonomous Contribution Agent Safeguards & Helpers
 """
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 AGENT_DIR = Path(__file__).resolve().parent.parent / ".github" / "agent"
 sys.path.insert(0, str(AGENT_DIR))
@@ -92,6 +94,57 @@ class TestAutonomousAgent(unittest.TestCase):
             self.agent._extract_openai_text({"choices": [{"message": {"content": "ok"}}]}),
             "ok",
         )
+
+    def test_extract_provider_text_guards_none_content_and_multiparts(self):
+        self.assertEqual(self.agent._extract_gemini_text({"candidates": [{"content": None}]}), "")
+        self.assertEqual(self.agent._extract_gemini_text({"candidates": [None]}), "")
+        self.assertEqual(
+            self.agent._extract_gemini_text(
+                {"candidates": [{"content": {"parts": [{"text": "a"}, {"text": "b"}]}}]}
+            ),
+            "ab",
+        )
+        self.assertEqual(self.agent._extract_openai_text({"choices": [{"message": None}]}), "")
+
+    def test_parse_json_response_extracts_embedded_json(self):
+        prose = 'Here is the JSON:\n{"has_improvement": false, "reason": "ok"}\nDone.'
+        parsed = self.agent._parse_json_response(prose)
+        self.assertIsNotNone(parsed)
+        self.assertFalse(parsed["has_improvement"])
+        self.assertIsNone(self.agent._parse_json_response("no json here"))
+
+    def test_execute_task_rolls_back_staged_file_on_commit_failure(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_agent = AutonomousContributionAgent(dry_run=False)
+            tmp_agent.workspace_root = Path(tmpdir)
+            sample_file = Path(tmpdir) / "sample.py"
+            sample_file.write_text("value = 1\n", encoding="utf-8")
+
+            calls = []
+
+            def fake_run(cmd):
+                calls.append(cmd)
+                if cmd[:2] == ["git", "commit"]:
+                    return 1, "", "commit rejected"
+                return 0, "", ""
+
+            with patch.object(tmp_agent, "run_test_suite", return_value=(True, "ok")), patch.object(
+                tmp_agent, "run_command", side_effect=fake_run
+            ):
+                ok = tmp_agent.execute_task(
+                    {
+                        "file_path": "sample.py",
+                        "category": "BUG_FIX",
+                        "task_summary": "Update value",
+                        "commit_message": "fix: update value",
+                        "original_snippet": "value = 1",
+                        "improved_snippet": "value = 2",
+                    }
+                )
+
+            self.assertFalse(ok)
+            self.assertEqual(sample_file.read_text(encoding="utf-8"), "value = 1\n")
+            self.assertIn(["git", "reset", "HEAD", "--", "sample.py"], calls)
 
 
 if __name__ == "__main__":

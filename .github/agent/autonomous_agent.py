@@ -241,27 +241,47 @@ class AutonomousContributionAgent:
             parsed = json.loads(cleaned)
             return parsed if isinstance(parsed, dict) else None
         except json.JSONDecodeError:
+            start = cleaned.find("{")
+            end = cleaned.rfind("}")
+            if start != -1 and end > start:
+                try:
+                    parsed = json.loads(cleaned[start : end + 1])
+                    return parsed if isinstance(parsed, dict) else None
+                except json.JSONDecodeError:
+                    return None
             return None
 
     @staticmethod
     def _extract_gemini_text(data: Dict[str, Any]) -> str:
         """Safely extract generated text from Gemini response payload."""
-        candidates = data.get("candidates")
-        if not isinstance(candidates, list) or not candidates:
+        if not isinstance(data, dict):
             return ""
-        parts = candidates[0].get("content", {}).get("parts", [])
+        candidates = data.get("candidates")
+        if not isinstance(candidates, list) or not candidates or not isinstance(candidates[0], dict):
+            return ""
+        content = candidates[0].get("content")
+        if not isinstance(content, dict):
+            return ""
+        parts = content.get("parts")
         if not isinstance(parts, list) or not parts:
             return ""
-        return parts[0].get("text", "") if isinstance(parts[0], dict) else ""
+        return "".join(
+            p.get("text", "") for p in parts if isinstance(p, dict) and isinstance(p.get("text"), str)
+        )
 
     @staticmethod
     def _extract_openai_text(data: Dict[str, Any]) -> str:
         """Safely extract message content from OpenAI response payload."""
-        choices = data.get("choices")
-        if not isinstance(choices, list) or not choices:
+        if not isinstance(data, dict):
             return ""
-        message = choices[0].get("message", {}) if isinstance(choices[0], dict) else {}
-        return message.get("content", "") if isinstance(message, dict) else ""
+        choices = data.get("choices")
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            return ""
+        message = choices[0].get("message")
+        if not isinstance(message, dict):
+            return ""
+        content = message.get("content", "")
+        return content if isinstance(content, str) else ""
 
     def call_gemini_api(self, prompt: str) -> Optional[Dict[str, Any]]:
         """Call Gemini REST API with configured model and fallbacks."""
@@ -511,6 +531,8 @@ class AutonomousContributionAgent:
             return True
 
         print(f"[WARN] Git commit did not produce changes: {err.strip()}")
+        self.run_command(["git", "reset", "HEAD", "--", file_path_str])
+        target_file.write_text(original_content, encoding="utf-8")
         return False
 
     def generate_daily_report(self) -> Path:
