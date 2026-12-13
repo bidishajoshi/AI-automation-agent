@@ -7,6 +7,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer
 from src.backend.models import TaskModel, SystemMetrics
 from src.backend.server import DevPulseHandler
@@ -75,6 +76,35 @@ class TestBackendApi(unittest.TestCase):
         status_long_path, data_path = create_task({"title": "Valid task title", "targetFile": "src/" + ("x" * 260)})
         self.assertEqual(status_long_path, 400)
         self.assertIn("260", data_path["error"])
+
+    def test_create_task_sanitizes_control_chars_and_blocks_invalid_target_chars(self):
+        initial_count = len(_TASKS_STORE)
+        try:
+            status_ok, created = create_task({"title": "Clean\x00\x07 task title"})
+            self.assertEqual(status_ok, 201)
+            self.assertEqual(created["title"], "Clean task title")
+
+            for bad_path in ["src/<bad>.js", "src/file?.py", "src/a\x00b.js"]:
+                status_bad, data_bad = create_task({"title": "Valid task title", "targetFile": bad_path})
+                self.assertEqual(status_bad, 400)
+                self.assertIn("invalid", data_bad["error"].lower())
+        finally:
+            del _TASKS_STORE[initial_count:]
+
+    def test_concurrent_create_task_generates_unique_ids(self):
+        initial_count = len(_TASKS_STORE)
+        try:
+            def _worker(idx: int):
+                return create_task({"title": f"Concurrent task #{idx}"})
+
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                results = list(pool.map(_worker, range(16)))
+
+            self.assertTrue(all(status == 201 for status, _ in results))
+            created_ids = [data["id"] for _, data in results]
+            self.assertEqual(len(set(created_ids)), 16)
+        finally:
+            del _TASKS_STORE[initial_count:]
 
     def test_get_system_metrics(self):
         status, metrics = get_system_metrics()

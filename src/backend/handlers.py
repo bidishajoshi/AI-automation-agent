@@ -4,9 +4,15 @@ DevPulse Backend Route Handlers & Business Logic
 
 import json
 import os
+import re
+import threading
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Tuple, Optional
 from src.backend.models import TaskModel, SystemMetrics
+
+_STORE_LOCK = threading.RLock()
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+_INVALID_PATH_CHARS_RE = re.compile(r'[<>:"|?*]')
 
 # In-memory storage with initial bootstrap records
 _TASKS_STORE: List[TaskModel] = [
@@ -70,11 +76,12 @@ def _next_task_id() -> str:
 
 
 def get_all_tasks(status_filter: Optional[str] = None) -> Tuple[int, List[Dict[str, Any]]]:
-    if status_filter:
-        normalized = status_filter.strip().upper()
-        filtered = [t.to_dict() for t in _TASKS_STORE if t.status == normalized]
-        return 200, filtered
-    return 200, [t.to_dict() for t in _TASKS_STORE]
+    with _STORE_LOCK:
+        if status_filter:
+            normalized = status_filter.strip().upper()
+            filtered = [t.to_dict() for t in _TASKS_STORE if t.status == normalized]
+            return 200, filtered
+        return 200, [t.to_dict() for t in _TASKS_STORE]
 
 
 def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
@@ -82,7 +89,7 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
         return 400, {"error": "Task payload must be a JSON object"}
 
     raw_title = payload.get("title")
-    title = raw_title.strip() if isinstance(raw_title, str) else ""
+    title = _CONTROL_CHARS_RE.sub("", raw_title).strip() if isinstance(raw_title, str) else ""
     if not title or len(title) < 5:
         return 400, {"error": "Task title must be at least 5 characters long"}
     if len(title) > 200:
@@ -105,19 +112,25 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
         target_file = target_file.strip() or None
         if target_file and len(target_file) > 260:
             return 400, {"error": "Target file path must be at most 260 characters long"}
-        if target_file and (".." in target_file or target_file.startswith(("/", "\\")) or ":" in target_file):
+        if target_file and (
+            ".." in target_file
+            or target_file.startswith(("/", "\\"))
+            or bool(_CONTROL_CHARS_RE.search(target_file))
+            or bool(_INVALID_PATH_CHARS_RE.search(target_file))
+        ):
             return 400, {"error": "Target file path contains invalid characters or traversal sequence"}
 
-    new_task = TaskModel(
-        id=_next_task_id(),
-        title=title,
-        category=category,
-        priority=priority,
-        status="TODO",
-        target_file=target_file,
-    )
-    _TASKS_STORE.append(new_task)
-    return 201, new_task.to_dict()
+    with _STORE_LOCK:
+        new_task = TaskModel(
+            id=_next_task_id(),
+            title=title,
+            category=category,
+            priority=priority,
+            status="TODO",
+            target_file=target_file,
+        )
+        _TASKS_STORE.append(new_task)
+        return 201, new_task.to_dict()
 
 
 def update_task_status(task_id: str, payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
@@ -129,11 +142,12 @@ def update_task_status(task_id: str, payload: Dict[str, Any]) -> Tuple[int, Dict
     if new_status not in VALID_STATUSES:
         return 400, {"error": "Invalid task status"}
 
-    for task in _TASKS_STORE:
-        if task.id == task_id:
-            task.status = new_status
-            task.updated_at = datetime.now(timezone.utc).isoformat()
-            return 200, task.to_dict()
+    with _STORE_LOCK:
+        for task in _TASKS_STORE:
+            if task.id == task_id:
+                task.status = new_status
+                task.updated_at = datetime.now(timezone.utc).isoformat()
+                return 200, task.to_dict()
 
     return 404, {"error": f"Task '{task_id}' not found"}
 
