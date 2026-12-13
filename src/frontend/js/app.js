@@ -3,7 +3,7 @@
  */
 
 import { qs, on, showToast } from './utils/dom.js';
-import { validateTaskInput } from './utils/validator.js';
+import { validateTaskInput, sanitizeInput } from './utils/validator.js';
 import { ThemeManager } from './components/themeManager.js';
 import { Dashboard } from './components/dashboard.js';
 import { TaskBoard } from './components/taskBoard.js';
@@ -184,10 +184,10 @@ class App {
         const prioritySelect = qs('#taskPrioritySelect');
 
         const payload = {
-          title: titleInput ? titleInput.value.trim() : '',
+          title: sanitizeInput(titleInput ? titleInput.value : ''),
           category: categorySelect ? categorySelect.value : 'RESPONSIVE_CSS',
           priority: prioritySelect ? prioritySelect.value : 'MEDIUM',
-          targetFile: targetFileInput ? targetFileInput.value.trim() : ''
+          targetFile: sanitizeInput(targetFileInput ? targetFileInput.value : '')
         };
 
         const validation = validateTaskInput(payload);
@@ -214,6 +214,7 @@ class App {
         } catch (err) {
           const errMsg = err && err.message ? err.message : 'Unable to save task';
           if (titleError) titleError.textContent = errMsg;
+          if (titleInput) titleInput.setAttribute('aria-invalid', 'true');
           showToast(errMsg, 'error');
         } finally {
           if (saveBtn) saveBtn.disabled = false;
@@ -312,7 +313,6 @@ class App {
       this.history = Array.isArray(history) ? history : [];
       this.applyTaskFilters();
       this.dashboard.updateMetrics(metrics);
-      this.analytics.renderHistory(this.history);
     } catch (err) {
       console.error('Data refresh failed:', err);
       showToast('Failed to refresh dashboard data', 'error');

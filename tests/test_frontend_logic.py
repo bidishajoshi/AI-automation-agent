@@ -102,6 +102,10 @@ assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIB
 assert.notEqual(formatDate('not-a-date'), 'Invalid Date');
 assert.equal(formatRelativeTime('not-a-date'), 'recently');
 assert.equal(truncate('abcdef', 3), 'abc...');
+assert.equal(truncate('abcdef', -5), 'abcdef');
+assert.equal(truncate('abcdef', Number.NaN), 'abcdef');
+assert.equal(truncate(12345, 3), '123...');
+assert.equal(truncate(null, 5), '');
 
 assert.equal(escapeHTML(0), '0');
 assert.equal(escapeHTML('<script>"x"</script>'), '&lt;script&gt;&quot;x&quot;&lt;/script&gt;');
@@ -110,6 +114,12 @@ console.log('JS_RUNTIME_OK');
         res = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, f"Node runtime assertion failed:\n{res.stderr}\n{res.stdout}")
         self.assertIn("JS_RUNTIME_OK", res.stdout)
+
+    def test_app_preserves_history_filter_and_sanitizes_inputs(self):
+        app_path = Path(__file__).resolve().parent.parent / "src" / "frontend" / "js" / "app.js"
+        content = app_path.read_text(encoding="utf-8")
+        self.assertIn("sanitizeInput", content)
+        self.assertNotIn("this.analytics.renderHistory(this.history);", content)
 
 
 if __name__ == "__main__":

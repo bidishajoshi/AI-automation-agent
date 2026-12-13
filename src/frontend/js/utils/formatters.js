@@ -31,8 +31,10 @@ export const formatCategory = (category) => {
 };
 
 export const truncate = (text, maxLength = 60) => {
-  if (!text) return '';
-  return text.length > maxLength ? text.slice(0, maxLength) + '...' : text;
+  if (text === null || text === undefined || text === '') return '';
+  const str = String(text);
+  const limit = Number.isFinite(maxLength) && maxLength > 0 ? Math.floor(maxLength) : 60;
+  return str.length > limit ? str.slice(0, limit) + '...' : str;
 };
 
 export const formatRelativeTime = (isoString) => {
