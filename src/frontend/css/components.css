@@ -170,6 +170,11 @@
   outline: none;
 }
 
+.select-input:focus-visible {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.25);
+}
+
 .kanban-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -379,6 +384,11 @@ body[data-theme="light"] .cat-opt { color: #b45309; }
   border-color: var(--border-focus);
 }
 
+.form-input:focus-visible {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.25);
+}
+
 .form-input[aria-invalid="true"] {
   border-color: var(--danger);
 }
@@ -408,6 +418,12 @@ body[data-theme="light"] .cat-opt { color: #b45309; }
   overflow-x: auto;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
+}
+
+.table-container:focus-visible {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.25);
 }
 
 .data-table {

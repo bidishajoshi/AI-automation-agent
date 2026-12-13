@@ -95,6 +95,15 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('.toast-container', self.responsive_css)
         self.assertIn('.panel-header', self.responsive_css)
 
+    def test_sidebar_controls_table_scroll_and_input_focus_rings(self):
+        """Ensure sidebar aria-controls, keyboard-scrollable table region, and input focus rings exist."""
+        comp_css = (self.root_dir / "src" / "frontend" / "css" / "components.css").read_text(encoding="utf-8")
+        self.assertIn('aria-controls="appSidebar"', self.html_content)
+        self.assertIn('class="table-container" tabindex="0" role="region"', self.html_content)
+        self.assertIn('.select-input:focus-visible', comp_css)
+        self.assertIn('.form-input:focus-visible', comp_css)
+        self.assertIn('.table-container:focus-visible', comp_css)
+
 
 if __name__ == "__main__":
     unittest.main()
