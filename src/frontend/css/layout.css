@@ -69,6 +69,7 @@
 
 .search-bar:focus-within {
   border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.25);
 }
 
 .search-bar input {

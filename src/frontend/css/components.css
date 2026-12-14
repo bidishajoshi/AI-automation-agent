@@ -254,6 +254,11 @@
   box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.28);
 }
 
+.task-card[aria-busy="true"] {
+  opacity: 0.7;
+  cursor: wait;
+}
+
 .task-category {
   display: inline-block;
   font-size: 0.6875rem;
@@ -451,6 +456,7 @@ body[data-theme="light"] .cat-opt { color: #b45309; }
   position: fixed;
   bottom: 24px;
   right: 24px;
+  max-width: 380px;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-sm);
@@ -465,7 +471,9 @@ body[data-theme="light"] .cat-opt { color: #b45309; }
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   font-size: 0.875rem;
+  overflow-wrap: anywhere;
   cursor: pointer;
+  transition: opacity 200ms ease, transform 200ms ease;
   animation: slideIn 200ms ease;
 }
 

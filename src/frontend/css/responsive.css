@@ -128,6 +128,7 @@
     left: var(--spacing-md);
     right: var(--spacing-md);
     bottom: var(--spacing-md);
+    max-width: none;
   }
 
   .modal-card {

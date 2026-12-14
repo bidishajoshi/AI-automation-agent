@@ -104,6 +104,17 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('.form-input:focus-visible', comp_css)
         self.assertIn('.table-container:focus-visible', comp_css)
 
+    def test_search_focus_toast_transitions_and_card_busy_state(self):
+        """Ensure search focus ring, toast bounds/transitions, and busy card state exist."""
+        layout_css = (self.root_dir / "src" / "frontend" / "css" / "layout.css").read_text(encoding="utf-8")
+        comp_css = (self.root_dir / "src" / "frontend" / "css" / "components.css").read_text(encoding="utf-8")
+        self.assertIn('.search-bar:focus-within', layout_css)
+        self.assertIn('box-shadow: 0 0 0 3px', layout_css)
+        self.assertIn('.task-card[aria-busy="true"]', comp_css)
+        self.assertIn('max-width: 380px;', comp_css)
+        self.assertIn('transition: opacity 200ms ease, transform 200ms ease;', comp_css)
+        self.assertIn('max-width: none;', self.responsive_css)
+
 
 if __name__ == "__main__":
     unittest.main()
