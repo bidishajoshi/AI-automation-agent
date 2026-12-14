@@ -121,6 +121,65 @@ console.log('JS_RUNTIME_OK');
         self.assertIn("sanitizeInput", content)
         self.assertNotIn("this.analytics.renderHistory(this.history);", content)
 
+    def test_js_runtime_api_client_retry_and_validation(self):
+        """Execute ApiClient in Node with mocked fetch to verify retry and validation behavior."""
+        node_bin = shutil.which("node")
+        if not node_bin:
+            return
+
+        api_uri = (Path(__file__).resolve().parent.parent / "src" / "frontend" / "js" / "api.js").as_uri()
+        script = f"""
+import assert from 'node:assert/strict';
+import {{ ApiClient }} from '{api_uri}';
+
+const client = new ApiClient('http://localhost:8000');
+
+let attempts = 0;
+globalThis.fetch = async () => {{
+  attempts += 1;
+  if (attempts === 1) {{
+    return new Response(JSON.stringify({{ error: 'rate limited' }}), {{ status: 429 }});
+  }}
+  return new Response(JSON.stringify({{ ok: true }}), {{ status: 200 }});
+}};
+
+const retryResp = await client.fetchWithRetry('http://localhost:8000/api/tasks', {{}}, 2, 10);
+assert.equal(retryResp.status, 200);
+assert.equal(attempts, 2);
+
+let postAttempts = 0;
+globalThis.fetch = async () => {{
+  postAttempts += 1;
+  return new Response(JSON.stringify({{ error: 'server err' }}), {{ status: 503 }});
+}};
+await assert.rejects(() => client.fetchWithRetry('http://localhost:8000/api/tasks', {{ method: 'POST' }}, 2, 10));
+assert.equal(postAttempts, 1);
+
+globalThis.fetch = async () => new Response(JSON.stringify({{ error: 'Bad title' }}), {{ status: 400 }});
+await assert.rejects(
+  () => client.createTask({{ title: 'x' }}),
+  (err) => err.isValidationError === true && err.message === 'Bad title'
+);
+
+await assert.rejects(
+  () => client.updateTaskStatus('   ', 'DONE'),
+  (err) => err.isValidationError === true
+);
+
+let patchUrl = '';
+globalThis.fetch = async (url) => {{
+  patchUrl = url;
+  return new Response(JSON.stringify({{ id: 'task-104', status: 'DONE' }}), {{ status: 200 }});
+}};
+const updated = await client.updateTaskStatus('task-104', ' done ');
+assert.equal(updated.status, 'DONE');
+assert.ok(patchUrl.endsWith('/api/tasks/task-104'));
+console.log('API_CLIENT_OK');
+"""
+        res = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, f"Node ApiClient runtime failed:\n{res.stderr}\n{res.stdout}")
+        self.assertIn("API_CLIENT_OK", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

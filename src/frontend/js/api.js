@@ -5,21 +5,32 @@
 export class ApiClient {
 
   async fetchWithTimeout(url, options = {}, timeoutMs = 2000) {
+    const safeTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 2000;
+    const externalSignal = options && options.signal ? options.signal : null;
+    if (externalSignal && externalSignal.aborted) {
+      throw new Error('Request aborted');
+    }
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    const onExternalAbort = controller && externalSignal ? () => controller.abort() : null;
+    if (onExternalAbort) {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+    const timer = controller ? setTimeout(() => controller.abort(), safeTimeout) : null;
     try {
       const fetchOpts = controller ? { ...options, signal: controller.signal } : options;
       return await fetch(url, fetchOpts);
     } finally {
       if (timer) clearTimeout(timer);
+      if (onExternalAbort) externalSignal.removeEventListener('abort', onExternalAbort);
     }
   }
 
   async fetchWithRetry(url, options = {}, maxRetries = 2, delayMs = 500) {
     const method = (options && options.method ? String(options.method) : 'GET').toUpperCase();
     const canRetryMethod = method === 'GET' || method === 'HEAD';
-    const retries = canRetryMethod ? Math.max(0, Math.min(maxRetries, 5)) : 0;
-    const baseDelay = Math.max(50, Math.min(delayMs, 5000));
+    const safeMaxRetries = Number.isFinite(maxRetries) ? maxRetries : 2;
+    const retries = canRetryMethod ? Math.max(0, Math.min(safeMaxRetries, 5)) : 0;
+    const baseDelay = Number.isFinite(delayMs) ? Math.max(10, Math.min(delayMs, 5000)) : 500;
 
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
@@ -30,7 +41,9 @@ export class ApiClient {
         }
         if (attempt === retries) throw new Error(`HTTP ${response.status}`);
       } catch (err) {
-        if (attempt === retries) throw err;
+        if ((options && options.signal && options.signal.aborted) || attempt === retries) {
+          throw err;
+        }
       }
       const waitMs = Math.min(baseDelay * Math.pow(2, attempt), 5000);
       await new Promise(r => setTimeout(r, waitMs));
@@ -127,11 +140,11 @@ export class ApiClient {
       }
       // Local fallback when offline or running statically without API server
       const newTask = {
+        ...(taskData && typeof taskData === 'object' ? taskData : {}),
         id: `task-${Date.now()}`,
         status: 'TODO',
         createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        ...taskData
+        updatedAt: new Date().toISOString()
       };
       this.mockTasks.unshift(newTask);
       return newTask;
@@ -139,18 +152,20 @@ export class ApiClient {
   }
 
   async updateTaskStatus(taskId, status) {
-    if (!taskId || !status) {
+    const cleanId = typeof taskId === 'string' || typeof taskId === 'number' ? String(taskId).trim() : '';
+    const cleanStatus = typeof status === 'string' ? status.trim().toUpperCase() : '';
+    if (!cleanId || !cleanStatus) {
       const err = new Error('Task ID and status are required');
       err.isValidationError = true;
       throw err;
     }
 
     try {
-      const encodedId = encodeURIComponent(String(taskId));
+      const encodedId = encodeURIComponent(cleanId);
       const response = await this.fetchWithTimeout(`${this.baseUrl}/api/tasks/${encodedId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status })
+        body: JSON.stringify({ status: cleanStatus })
       });
       if (!response.ok) {
         await this._throwIfClientError(response);
@@ -161,13 +176,13 @@ export class ApiClient {
         throw err;
       }
       // Local fallback when offline or running statically without API server
-      const existing = this.mockTasks.find(t => t.id === taskId);
+      const existing = this.mockTasks.find(t => t.id === cleanId);
       if (existing) {
-        existing.status = status;
+        existing.status = cleanStatus;
         existing.updatedAt = new Date().toISOString();
         return existing;
       }
-      return { id: taskId, status, updatedAt: new Date().toISOString() };
+      return { id: cleanId, status: cleanStatus, updatedAt: new Date().toISOString() };
     }
   }
 
