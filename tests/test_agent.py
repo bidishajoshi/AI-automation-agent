@@ -146,6 +146,39 @@ class TestAutonomousAgent(unittest.TestCase):
             self.assertEqual(sample_file.read_text(encoding="utf-8"), "value = 1\n")
             self.assertIn(["git", "reset", "HEAD", "--", "sample.py"], calls)
 
+    def test_protected_path_blocks_null_bytes_and_non_strings(self):
+        self.assertTrue(self.agent.is_protected_path("src/app.js\x00.txt"))
+        self.assertTrue(self.agent.is_protected_path(None))
+        self.assertTrue(self.agent.is_protected_path(123))
+
+    def test_non_string_snippets_and_corrections_rejected_safely(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_agent = AutonomousContributionAgent(dry_run=True)
+            tmp_agent.workspace_root = Path(tmpdir)
+            tmp_agent.api_key_gemini = "test-key"
+            sample_file = Path(tmpdir) / "sample.py"
+            sample_file.write_text("x = 1\n", encoding="utf-8")
+
+            self.assertFalse(
+                tmp_agent.execute_task(
+                    {
+                        "file_path": "sample.py",
+                        "category": "BUG_FIX",
+                        "task_summary": "Bad snippet types",
+                        "original_snippet": ["x = 1"],
+                        "improved_snippet": None,
+                    }
+                )
+            )
+            with patch.object(
+                tmp_agent,
+                "call_ai_provider",
+                return_value={"success": True, "full_corrected_content": {"bad": "type"}},
+            ):
+                self.assertFalse(
+                    tmp_agent._attempt_self_correction(sample_file, "sample.py", "x = 1\n", "err")
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

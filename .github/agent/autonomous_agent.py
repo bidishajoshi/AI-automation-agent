@@ -11,6 +11,7 @@ import datetime
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import urllib.error
@@ -143,7 +144,9 @@ class AutonomousContributionAgent:
 
     def is_protected_path(self, rel_path: str) -> bool:
         """Return True if rel_path matches any protected path or escapes the workspace."""
-        normalized = re.sub(r"^(?:\./)+", "", str(rel_path).strip().replace("\\", "/"))
+        if not isinstance(rel_path, str) or "\x00" in rel_path:
+            return True
+        normalized = re.sub(r"^(?:\./)+", "", rel_path.strip().replace("\\", "/"))
         if (
             not normalized
             or normalized.startswith("/")
@@ -188,9 +191,11 @@ class AutonomousContributionAgent:
             except json.JSONDecodeError as exc:
                 return False, f"JSON syntax error: {exc}"
         elif suffix == ".js":
-            code, _, err = self.run_command(["node", "--check", str(file_path)])
-            if code != 0 and "not recognized" not in err and "No such file" not in err:
-                return False, f"JavaScript syntax error: {err.strip()}"
+            node_bin = shutil.which("node")
+            if node_bin:
+                code, _, err = self.run_command([node_bin, "--check", str(file_path)])
+                if code != 0:
+                    return False, f"JavaScript syntax error: {err.strip()}"
         return True, ""
 
     def run_test_suite(self) -> Tuple[bool, str]:
@@ -399,7 +404,7 @@ class AutonomousContributionAgent:
             return False
 
         corrected = resp.get("full_corrected_content", "")
-        if not self.is_meaningful_change(current_content, corrected):
+        if not isinstance(corrected, str) or not self.is_meaningful_change(current_content, corrected):
             return False
         if not self._is_safe_replacement_size(current_content, corrected):
             print(f"[SAFEGUARD] Rejecting truncated self-correction for {rel_path}")
@@ -441,6 +446,9 @@ class AutonomousContributionAgent:
         elif "original_snippet" in task and "improved_snippet" in task:
             snippet_orig = task["original_snippet"]
             snippet_new = task["improved_snippet"]
+            if not isinstance(snippet_orig, str) or not isinstance(snippet_new, str):
+                print(f"[WARN] Invalid snippet types for {file_path_str}; skipping.")
+                return False
             match_count = original_content.count(snippet_orig) if snippet_orig else 0
             if match_count == 1:
                 new_content = original_content.replace(snippet_orig, snippet_new, 1)
@@ -496,7 +504,8 @@ class AutonomousContributionAgent:
             print(f"[WARN] Git add failed for {file_path_str}: {add_err.strip()}")
             target_file.write_text(original_content, encoding="utf-8")
             return False
-        commit_msg = task.get("commit_message") or f"chore: improve {file_path_str}"
+        raw_commit_msg = str(task.get("commit_message") or f"chore: improve {file_path_str}")
+        commit_msg = raw_commit_msg.splitlines()[0].strip() or f"chore: improve {file_path_str}"
         code, _, err = self.run_command(["git", "commit", "-m", commit_msg])
 
         if code == 0:
