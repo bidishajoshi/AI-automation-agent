@@ -31,13 +31,14 @@ export class TaskBoard {
 
     const handleActivate = async (card) => {
       const taskId = card.dataset.taskId;
-      const currentStatus = card.dataset.status || 'TODO';
+      const currentStatus = String(card.dataset.status || 'TODO').trim().toUpperCase();
       if (!taskId || this.pendingIds.has(taskId)) return;
 
       const idx = STAGE_ORDER.indexOf(currentStatus);
       const nextStatus = STAGE_ORDER[(idx + 1) % STAGE_ORDER.length];
 
       this.pendingIds.add(taskId);
+      card.setAttribute('aria-busy', 'true');
       try {
         await this.api.updateTaskStatus(taskId, nextStatus);
         showToast(`Moved task to ${nextStatus.replace('_', ' ')}`);
@@ -48,6 +49,7 @@ export class TaskBoard {
         const msg = err && err.message ? err.message : 'Unable to update task status';
         showToast(msg, 'error');
       } finally {
+        card.removeAttribute('aria-busy');
         this.pendingIds.delete(taskId);
       }
     };
@@ -78,16 +80,19 @@ export class TaskBoard {
     });
 
     const counts = { TODO: 0, IN_PROGRESS: 0, VALIDATING: 0, DONE: 0 };
+    const normalizedPriority = typeof priorityFilter === 'string' ? priorityFilter.trim().toUpperCase() : 'ALL';
 
     const filtered = tasks.filter(task => {
       if (!task || typeof task !== 'object') return false;
-      if (priorityFilter === 'ALL') return true;
-      return task.priority === priorityFilter;
+      if (normalizedPriority === 'ALL') return true;
+      const taskPriority = typeof task.priority === 'string' ? task.priority.trim().toUpperCase() : '';
+      return taskPriority === normalizedPriority;
     });
 
     filtered.forEach(task => {
-      const status = task.status || 'TODO';
-      if (counts[status] !== undefined) counts[status]++;
+      const rawStatus = typeof task.status === 'string' ? task.status.trim().toUpperCase() : 'TODO';
+      const status = STAGE_ORDER.includes(rawStatus) ? rawStatus : 'TODO';
+      counts[status]++;
 
       const col = this.columns[status];
       if (!col) return;

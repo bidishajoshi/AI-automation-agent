@@ -180,6 +180,77 @@ console.log('API_CLIENT_OK');
         self.assertEqual(res.returncode, 0, f"Node ApiClient runtime failed:\n{res.stderr}\n{res.stdout}")
         self.assertIn("API_CLIENT_OK", res.stdout)
 
+    def test_js_runtime_components_normalize_and_clamp(self):
+        """Execute TaskBoard, Dashboard, and Analytics in Node with minimal DOM mocks."""
+        node_bin = shutil.which("node")
+        if not node_bin:
+            return
+
+        js_root = Path(__file__).resolve().parent.parent / "src" / "frontend" / "js"
+        board_uri = (js_root / "components" / "taskBoard.js").as_uri()
+        dash_uri = (js_root / "components" / "dashboard.js").as_uri()
+        analytics_uri = (js_root / "components" / "analytics.js").as_uri()
+
+        script = f"""
+import assert from 'node:assert/strict';
+
+const makeEl = () => ({{
+  children: [],
+  dataset: {{}},
+  attributes: {{}},
+  textContent: '',
+  innerHTML: '',
+  className: '',
+  appendChild(child) {{ this.children.push(child); }},
+  setAttribute(k, v) {{ this.attributes[k] = String(v); }},
+  removeAttribute(k) {{ delete this.attributes[k]; }},
+  addEventListener() {{}}
+}});
+
+const bySelector = new Map();
+['#kanbanContainer', '#todoCards', '#progressCards', '#validatingCards', '#doneCards',
+ '#todoCounter', '#progressCounter', '#validatingCounter', '#doneCounter',
+ '#systemHealthVal', '#dailyCommitVal', '#a11yScoreVal', '#uiLatencyVal',
+ '#cardHealth .stat-trend', '#systemHealthPill .status-label', '#systemHealthPill .status-dot']
+  .forEach(sel => bySelector.set(sel, makeEl()));
+
+const historyBody = makeEl();
+globalThis.document = {{
+  querySelector: (sel) => bySelector.get(sel) || null,
+  querySelectorAll: () => [],
+  getElementById: (id) => (id === 'historyTableBody' ? historyBody : null),
+  createElement: () => makeEl()
+}};
+
+const {{ TaskBoard }} = await import('{board_uri}');
+const {{ Dashboard }} = await import('{dash_uri}');
+const {{ Analytics }} = await import('{analytics_uri}');
+
+const board = new TaskBoard({{}});
+board.renderTasks([
+  {{ id: 't-1', title: 'Lowercase task', status: 'done', priority: 'high' }},
+  {{ id: 't-2', title: 'Unknown status', status: 'UNKNOWN', priority: 'HIGH' }}
+], 'high');
+assert.equal(bySelector.get('#doneCounter').textContent, 1);
+assert.equal(bySelector.get('#todoCounter').textContent, 1);
+
+const dash = new Dashboard();
+dash.updateMetrics({{ health: 140, commits: -3, target: 0, a11yScore: 105, latencyMs: -9 }});
+assert.equal(bySelector.get('#systemHealthVal').textContent, '100%');
+assert.equal(bySelector.get('#dailyCommitVal').textContent, '0 / 4');
+assert.equal(bySelector.get('#a11yScoreVal').textContent, '100%');
+assert.equal(bySelector.get('#uiLatencyVal').textContent, '0ms');
+
+const analytics = new Analytics();
+analytics.renderHistory([{{ timestamp: '2026-12-14', category: 'BUG_FIX', description: 'Test', filePath: 'a.js', commitHash: '   ' }}]);
+assert.equal(historyBody.children.length, 1);
+assert.ok(historyBody.children[0].innerHTML.includes('<code>pending</code>'));
+console.log('COMPONENTS_RUNTIME_OK');
+"""
+        res = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, f"Node component runtime failed:\n{res.stderr}\n{res.stdout}")
+        self.assertIn("COMPONENTS_RUNTIME_OK", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

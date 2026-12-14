@@ -31,8 +31,8 @@ export class Analytics {
       const category = escapeHTML(entry.category || 'GENERAL');
       const description = escapeHTML(entry.description || '');
       const filePath = escapeHTML(entry.filePath || '');
-      const rawHash = entry.commitHash ? String(entry.commitHash).substring(0, 7) : 'pending';
-      const commitHash = escapeHTML(rawHash);
+      const rawHash = entry.commitHash != null ? String(entry.commitHash).trim() : '';
+      const commitHash = escapeHTML(rawHash ? rawHash.substring(0, 7) : 'pending');
 
       row.innerHTML = `
         <td title="${rawTimestampEscaped}">${timestamp}</td>

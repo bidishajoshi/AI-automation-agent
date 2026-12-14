@@ -17,8 +17,9 @@ export class Dashboard {
       return;
     }
 
-    const healthVal = Number(metrics.health);
-    const hasValidHealth = metrics.health !== undefined && Number.isFinite(healthVal);
+    const rawHealth = Number(metrics.health);
+    const hasValidHealth = metrics.health !== undefined && Number.isFinite(rawHealth);
+    const healthVal = hasValidHealth ? Math.min(100, Math.max(0, rawHealth)) : 0;
 
     if (this.healthElem && hasValidHealth) {
       this.healthElem.textContent = `${healthVal}%`;
@@ -49,18 +50,21 @@ export class Dashboard {
     const commitsVal = Number(metrics.commits);
     const targetVal = Number(metrics.target);
     if (this.commitElem && metrics.commits !== undefined && Number.isFinite(commitsVal)) {
-      const safeTarget = Number.isFinite(targetVal) && targetVal > 0 ? targetVal : 4;
-      this.commitElem.textContent = `${commitsVal} / ${safeTarget}`;
+      const safeCommits = Math.max(0, Math.floor(commitsVal));
+      const safeTarget = Number.isFinite(targetVal) && targetVal > 0 ? Math.floor(targetVal) : 4;
+      this.commitElem.textContent = `${safeCommits} / ${safeTarget}`;
     }
 
     const a11yVal = Number(metrics.a11yScore);
     if (this.a11yElem && metrics.a11yScore !== undefined && Number.isFinite(a11yVal)) {
-      this.a11yElem.textContent = `${a11yVal}%`;
+      const safeA11y = Math.min(100, Math.max(0, a11yVal));
+      this.a11yElem.textContent = `${safeA11y}%`;
     }
 
     const latencyVal = Number(metrics.latencyMs);
     if (this.latencyElem && metrics.latencyMs !== undefined && Number.isFinite(latencyVal)) {
-      this.latencyElem.textContent = `${latencyVal}ms`;
+      const safeLatency = Math.max(0, latencyVal);
+      this.latencyElem.textContent = `${safeLatency}ms`;
     }
   }
 }
