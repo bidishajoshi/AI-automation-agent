@@ -8,7 +8,7 @@ import json
 import os
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any
+from typing import Any, Optional
 from urllib.parse import urlparse, parse_qs, unquote
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -23,7 +23,15 @@ from src.backend.handlers import (
     get_commit_history,
 )
 
-PORT = int(os.environ.get("PORT", 8000))
+def _parse_port(raw_port: Optional[str], default: int = 8000) -> int:
+    try:
+        port = int(str(raw_port).strip()) if raw_port is not None else default
+    except ValueError:
+        return default
+    return port if 1 <= port <= 65535 else default
+
+
+PORT = _parse_port(os.environ.get("PORT"))
 FRONTEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "frontend"))
 MAX_BODY_BYTES = 1_048_576  # 1 MB safety cap for JSON requests
 
@@ -57,6 +65,8 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
             self._send_json(200, {"status": "healthy", "service": "DevPulse Backend"})
         elif parsed.path.startswith("/api/"):
             self._send_json(404, {"error": "Endpoint not found"})
+        elif any(part.startswith(".") for part in unquote(parsed.path).split("/") if part):
+            self._send_json(404, {"error": "Resource not found"})
         else:
             # Fall back to serving static frontend
             super().do_GET()
@@ -115,6 +125,7 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
         payload = json.dumps(data).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")

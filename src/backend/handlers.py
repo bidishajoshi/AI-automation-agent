@@ -162,18 +162,20 @@ def get_commit_history() -> Tuple[int, List[Dict[str, Any]]]:
         try:
             with open(memory_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                tasks = data.get("completed_tasks", [])
-                formatted = [
-                    {
-                        "timestamp": t.get("timestamp", "N/A"),
-                        "category": t.get("category", "GENERAL"),
-                        "description": t.get("description", ""),
-                        "filePath": t.get("file_path", ""),
-                        "commitHash": t.get("commit_hash", "")
-                    }
-                    for t in reversed(tasks)
-                ]
-                return 200, formatted
+                tasks = data.get("completed_tasks", []) if isinstance(data, dict) else []
+                if isinstance(tasks, list):
+                    formatted = [
+                        {
+                            "timestamp": t.get("timestamp", "N/A"),
+                            "category": t.get("category", "GENERAL"),
+                            "description": t.get("description", ""),
+                            "filePath": t.get("file_path", ""),
+                            "commitHash": t.get("commit_hash", "")
+                        }
+                        for t in reversed(tasks)
+                        if isinstance(t, dict)
+                    ]
+                    return 200, formatted
         except Exception:
             pass
     return 200, [

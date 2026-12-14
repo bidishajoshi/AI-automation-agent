@@ -10,7 +10,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer
 from src.backend.models import TaskModel, SystemMetrics
-from src.backend.server import DevPulseHandler
+from src.backend.server import DevPulseHandler, _parse_port
 from src.backend.handlers import (
     _TASKS_STORE,
     get_all_tasks,
@@ -141,7 +141,12 @@ class TestBackendApi(unittest.TestCase):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
+                self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
                 self.assertEqual(json.loads(resp.read().decode())["status"], "healthy")
+
+            with self.assertRaises(urllib.error.HTTPError) as dot_ctx:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/.env", timeout=5)
+            self.assertEqual(dot_ctx.exception.code, 404)
 
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/metrics", timeout=5) as metrics_resp:
                 self.assertEqual(metrics_resp.status, 200)
@@ -204,6 +209,13 @@ class TestBackendApi(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
             del _TASKS_STORE[initial_count:]
+
+    def test_parse_port_handles_invalid_values(self):
+        self.assertEqual(_parse_port("9000"), 9000)
+        self.assertEqual(_parse_port("not-a-port"), 8000)
+        self.assertEqual(_parse_port("0"), 8000)
+        self.assertEqual(_parse_port("70000"), 8000)
+        self.assertEqual(_parse_port(None), 8000)
 
 
 if __name__ == "__main__":
