@@ -208,7 +208,10 @@ class AutonomousContributionAgent:
     def scan_project_files(self) -> List[Path]:
         """Scan eligible source files, excluding protected paths, sorted by least-recently-inspected."""
         scannable: List[Path] = []
-        extensions = set(self.config.get("scannable_extensions", [".html", ".css", ".js", ".py", ".md"]))
+        extensions = {
+            str(ext).lower()
+            for ext in self.config.get("scannable_extensions", [".html", ".css", ".js", ".py", ".md"])
+        }
         pruned_dirs = {".git", "node_modules", "venv", ".venv", "__pycache__", ".parcel-cache", "reports"}
 
         for root, dirs, files in os.walk(self.workspace_root):
@@ -218,7 +221,7 @@ class AutonomousContributionAgent:
                 rel_path = file_path.relative_to(self.workspace_root).as_posix()
                 if self.is_protected_path(rel_path):
                     continue
-                if file_path.suffix in extensions:
+                if file_path.suffix.lower() in extensions:
                     scannable.append(file_path)
 
         inspected_map = self.memory.get("inspected_files", {})
@@ -324,11 +327,22 @@ class AutonomousContributionAgent:
                     if parsed is not None:
                         return parsed
             except urllib.error.HTTPError as exc:
-                detail = exc.read().decode("utf-8", errors="replace")[:300]
+                detail = self._read_http_error_detail(exc)
                 print(f"[WARN] Gemini model '{model_name}' HTTP {exc.code}: {detail}")
             except Exception as exc:
                 print(f"[WARN] Gemini model '{model_name}' failed: {exc}")
         return None
+
+    @staticmethod
+    def _read_http_error_detail(exc: urllib.error.HTTPError) -> str:
+        """Safely read and truncate an HTTPError response body for diagnostic logs."""
+        try:
+            raw = exc.read()
+            if isinstance(raw, bytes):
+                return raw.decode("utf-8", errors="replace")[:300]
+            return str(raw or "")[:300]
+        except Exception:
+            return ""
 
     def call_openai_api(self, prompt: str) -> Optional[Dict[str, Any]]:
         """Call OpenAI Chat Completions API as a secondary provider."""
@@ -360,7 +374,7 @@ class AutonomousContributionAgent:
                 text = self._extract_openai_text(data)
                 return self._parse_json_response(text)
         except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")[:300]
+            detail = self._read_http_error_detail(exc)
             print(f"[WARN] OpenAI API HTTP {exc.code}: {detail}")
             return None
         except Exception as exc:
@@ -478,12 +492,13 @@ class AutonomousContributionAgent:
             if self._attempt_self_correction(target_file, file_path_str, updated_content, test_log):
                 tests_passed = True
 
-        self.test_results.append(f"{task.get('task_summary')}: {'PASSED' if tests_passed else 'FAILED'}")
+        task_summary = str(task.get("task_summary") or task.get("commit_message") or file_path_str).strip()
+        self.test_results.append(f"{task_summary}: {'PASSED' if tests_passed else 'FAILED'}")
 
         if not tests_passed:
             print("[REVERT] Tests failed! Rolling back to protect project health.")
             target_file.write_text(original_content, encoding="utf-8")
-            self.session_failed_tasks.append(task.get("task_summary", "Unknown"))
+            self.session_failed_tasks.append(task_summary)
             return False
 
         if self.dry_run:
@@ -526,7 +541,7 @@ class AutonomousContributionAgent:
                 {
                     "id": task.get("id", f"task-{commit_hash}"),
                     "category": category,
-                    "description": task.get("task_summary"),
+                    "description": task_summary,
                     "file_path": file_path_str,
                     "commit_hash": commit_hash,
                     "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -573,8 +588,9 @@ class AutonomousContributionAgent:
             report_lines.append("| Commit Hash | Category | Description | Target File |")
             report_lines.append("| :--- | :--- | :--- | :--- |")
             for commit in self.session_commits:
+                msg_cell = str(commit.get("message", "")).replace("|", "\\|")
                 report_lines.append(
-                    f"| `{commit['hash']}` | `{commit['category']}` | {commit['message']} | `{commit['file']}` |"
+                    f"| `{commit['hash']}` | `{commit['category']}` | {msg_cell} | `{commit['file']}` |"
                 )
         else:
             report_lines.append(

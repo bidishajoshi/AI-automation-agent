@@ -179,6 +179,34 @@ class TestAutonomousAgent(unittest.TestCase):
                     tmp_agent._attempt_self_correction(sample_file, "sample.py", "x = 1\n", "err")
                 )
 
+    def test_read_http_error_detail_and_report_pipe_escaping(self):
+        class BrokenErr:
+            def read(self):
+                raise OSError("stream closed")
+
+        class BytesErr:
+            def read(self):
+                return b'{"error": "rate limit"}'
+
+        self.assertEqual(self.agent._read_http_error_detail(BrokenErr()), "")
+        self.assertIn("rate limit", self.agent._read_http_error_detail(BytesErr()))
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_agent = AutonomousContributionAgent(dry_run=False)
+            tmp_agent.workspace_root = Path(tmpdir)
+            tmp_agent.reports_dir = Path(tmpdir) / "reports"
+            tmp_agent.reports_dir.mkdir(parents=True, exist_ok=True)
+            (Path(tmpdir) / "README.MD").write_text("# Doc\n", encoding="utf-8")
+            scanned = [p.name for p in tmp_agent.scan_project_files()]
+            self.assertIn("README.MD", scanned)
+
+            tmp_agent.session_commits = [
+                {"hash": "abc1234", "category": "BUG_FIX", "message": "fix: handle a | b pipe", "file": "a.py"}
+            ]
+            report_path = tmp_agent.generate_daily_report()
+            report_text = report_path.read_text(encoding="utf-8")
+            self.assertIn("fix: handle a \\| b pipe", report_text)
+
 
 if __name__ == "__main__":
     unittest.main()
