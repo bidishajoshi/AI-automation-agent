@@ -31,6 +31,12 @@ export const showToast = (message, type = 'success', duration = 3000) => {
   const container = qs('#toastContainer');
   if (!container) return;
 
+  while (container.children && container.children.length >= 5) {
+    const oldest = container.children[0];
+    if (oldest && typeof oldest.remove === 'function') oldest.remove();
+    else break;
+  }
+
   const allowedTypes = ['success', 'error', 'info', 'warning'];
   const safeType = allowedTypes.includes(type) ? type : 'info';
   const toast = document.createElement('div');
@@ -39,9 +45,11 @@ export const showToast = (message, type = 'success', duration = 3000) => {
   toast.textContent = message == null ? '' : String(message);
 
   let dismissed = false;
+  let autoTimer = null;
   const dismissToast = () => {
     if (dismissed) return;
     dismissed = true;
+    if (autoTimer) clearTimeout(autoTimer);
     toast.style.opacity = '0';
     toast.style.transform = 'translateY(10px)';
     setTimeout(() => toast.remove(), 250);
@@ -51,7 +59,7 @@ export const showToast = (message, type = 'success', duration = 3000) => {
   container.appendChild(toast);
 
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 3000;
-  setTimeout(dismissToast, safeDuration);
+  autoTimer = setTimeout(dismissToast, safeDuration);
 };
 
 export const createElementWithAttributes = (tag, attributes = {}, children = []) => {

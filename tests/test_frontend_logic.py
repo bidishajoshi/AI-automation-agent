@@ -87,17 +87,19 @@ assert.equal(sanitizeInput(null), '');
 
 const ok = validateTaskInput({{
   title: 'Improve mobile accessibility contrast',
-  category: 'ACCESSIBILITY',
-  priority: 'HIGH',
+  category: 'accessibility',
+  priority: ' high ',
   targetFile: 'src/frontend/css/base.css'
 }});
 assert.equal(ok.isValid, true);
 
 assert.equal(validateTaskInput(null).isValid, false);
 assert.equal(validateTaskInput({{ title: 'abc', category: 'ACCESSIBILITY', priority: 'HIGH' }}).isValid, false);
+assert.equal(validateTaskInput({{ title: 'a\\u0000b\\u0007c', category: 'ACCESSIBILITY', priority: 'HIGH' }}).isValid, false);
 assert.equal(validateTaskInput({{ title: 'a'.repeat(201), category: 'ACCESSIBILITY', priority: 'HIGH' }}).isValid, false);
 assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: '/etc/passwd' }}).isValid, false);
 assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: '../secret.env' }}).isValid, false);
+assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: 'src/bad\\u0000file.js' }}).isValid, false);
 
 assert.notEqual(formatDate('not-a-date'), 'Invalid Date');
 assert.equal(formatRelativeTime('not-a-date'), 'recently');

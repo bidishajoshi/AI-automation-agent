@@ -16,7 +16,7 @@ export const validateTaskInput = (data) => {
   }
 
   const errors = {};
-  const trimmedTitle = typeof data.title === 'string' ? data.title.trim() : '';
+  const trimmedTitle = typeof data.title === 'string' ? sanitizeInput(data.title) : '';
 
   if (trimmedTitle.length < 5) {
     errors.title = 'Task title must be at least 5 characters long';
@@ -33,12 +33,14 @@ export const validateTaskInput = (data) => {
     'BUG_FIX'
   ];
 
-  if (!data.category || !validCategories.includes(data.category)) {
+  const normalizedCategory = typeof data.category === 'string' ? data.category.trim().toUpperCase() : '';
+  if (!normalizedCategory || !validCategories.includes(normalizedCategory)) {
     errors.category = 'Invalid task category selected';
   }
 
   const validPriorities = ['HIGH', 'MEDIUM', 'LOW'];
-  if (!data.priority || !validPriorities.includes(data.priority)) {
+  const normalizedPriority = typeof data.priority === 'string' ? data.priority.trim().toUpperCase() : '';
+  if (!normalizedPriority || !validPriorities.includes(normalizedPriority)) {
     errors.priority = 'Invalid task priority';
   }
 
@@ -49,7 +51,11 @@ export const validateTaskInput = (data) => {
       const trimmed = data.targetFile.trim();
       if (trimmed.length > 260) {
         errors.targetFile = 'Target file path must be at most 260 characters long';
-      } else if (trimmed.includes('..') || /^[\\/]/.test(trimmed) || /[<>:"|?*]/.test(trimmed)) {
+      } else if (
+        trimmed.includes('..') ||
+        /^[\\/]/.test(trimmed) ||
+        /[\u0000-\u001F\u007F<>:"|?*]/.test(trimmed)
+      ) {
         errors.targetFile = 'Target file path contains invalid characters or traversal sequence';
       }
     }
