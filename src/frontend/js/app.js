@@ -18,6 +18,7 @@ class App {
     this.taskBoard = new TaskBoard(this.api);
     this.analytics = new Analytics();
     this.tasks = [];
+    this._refreshSeq = 0;
   }
 
   async init() {
@@ -213,8 +214,13 @@ class App {
           await this.refreshData();
         } catch (err) {
           const errMsg = err && err.message ? err.message : 'Unable to save task';
-          if (titleError) titleError.textContent = errMsg;
-          if (titleInput) titleInput.setAttribute('aria-invalid', 'true');
+          if (/target\s*file/i.test(errMsg) && targetFileError) {
+            targetFileError.textContent = errMsg;
+            if (targetFileInput) targetFileInput.setAttribute('aria-invalid', 'true');
+          } else {
+            if (titleError) titleError.textContent = errMsg;
+            if (titleInput) titleInput.setAttribute('aria-invalid', 'true');
+          }
           showToast(errMsg, 'error');
         } finally {
           if (saveBtn) saveBtn.disabled = false;
@@ -233,7 +239,9 @@ class App {
       if (!query) return true;
       const title = typeof t.title === 'string' ? t.title.toLowerCase() : '';
       const category = typeof t.category === 'string' ? t.category.toLowerCase() : '';
-      return title.includes(query) || category.includes(query);
+      const targetFile = typeof t.targetFile === 'string' ? t.targetFile.toLowerCase() : '';
+      const taskPriority = typeof t.priority === 'string' ? t.priority.toLowerCase() : '';
+      return title.includes(query) || category.includes(query) || targetFile.includes(query) || taskPriority.includes(query);
     });
 
     this.taskBoard.renderTasks(filteredTasks, priority);
@@ -303,17 +311,24 @@ class App {
   }
 
   async refreshData() {
+    const reqSeq = ++this._refreshSeq;
     try {
       const [tasks, metrics, history] = await Promise.all([
         this.api.getTasks(),
         this.api.getMetrics(),
         this.api.getHistory()
       ]);
+      if (reqSeq !== this._refreshSeq) {
+        return;
+      }
       this.tasks = Array.isArray(tasks) ? tasks : [];
       this.history = Array.isArray(history) ? history : [];
       this.applyTaskFilters();
       this.dashboard.updateMetrics(metrics);
     } catch (err) {
+      if (reqSeq !== this._refreshSeq) {
+        return;
+      }
       console.error('Data refresh failed:', err);
       showToast('Failed to refresh dashboard data', 'error');
     }

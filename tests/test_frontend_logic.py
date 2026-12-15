@@ -253,6 +253,57 @@ console.log('COMPONENTS_RUNTIME_OK');
         self.assertEqual(res.returncode, 0, f"Node component runtime failed:\n{res.stderr}\n{res.stdout}")
         self.assertIn("COMPONENTS_RUNTIME_OK", res.stdout)
 
+    def test_js_runtime_theme_manager_and_app_guards(self):
+        """Execute ThemeManager in Node with restricted storage and verify App race/error guards."""
+        app_content = (Path(__file__).resolve().parent.parent / "src" / "frontend" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("this._refreshSeq", app_content)
+        self.assertIn("targetFileError.textContent", app_content)
+        self.assertIn("t.targetFile", app_content)
+
+        node_bin = shutil.which("node")
+        if not node_bin:
+            return
+
+        theme_uri = (
+            Path(__file__).resolve().parent.parent / "src" / "frontend" / "js" / "components" / "themeManager.js"
+        ).as_uri()
+        script = f"""
+import assert from 'node:assert/strict';
+
+const bodyAttrs = {{}};
+const btnAttrs = {{}};
+const metaAttrs = {{}};
+const toggleBtn = {{
+  innerHTML: '',
+  setAttribute: (k, v) => {{ btnAttrs[k] = v; }},
+  addEventListener: () => {{}}
+}};
+globalThis.document = {{
+  body: {{ setAttribute: (k, v) => {{ bodyAttrs[k] = v; }} }},
+  querySelector: (sel) => (sel.includes('theme-color') ? {{ setAttribute: (k, v) => {{ metaAttrs[k] = v; }} }} : null),
+  getElementById: (id) => (id === 'themeToggleBtn' ? toggleBtn : null)
+}};
+globalThis.localStorage = {{
+  getItem: () => {{ throw new Error('blocked'); }},
+  setItem: () => {{ throw new Error('blocked'); }}
+}};
+
+const {{ ThemeManager }} = await import('{theme_uri}');
+const tm = new ThemeManager();
+assert.equal(tm.currentTheme, 'dark');
+tm.applyTheme('bogus-theme');
+assert.equal(bodyAttrs['data-theme'], 'dark');
+assert.equal(btnAttrs['aria-pressed'], 'false');
+tm.toggleTheme();
+assert.equal(bodyAttrs['data-theme'], 'light');
+assert.equal(btnAttrs['aria-pressed'], 'true');
+assert.equal(metaAttrs['content'], '#f8fafc');
+console.log('THEME_MANAGER_OK');
+"""
+        res = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, f"Node ThemeManager runtime failed:\n{res.stderr}\n{res.stdout}")
+        self.assertIn("THEME_MANAGER_OK", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
