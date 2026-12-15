@@ -196,6 +196,12 @@ class TestBackendApi(unittest.TestCase):
             self.assertEqual(unknown_ctx.exception.code, 404)
             self.assertEqual(json.loads(unknown_ctx.exception.read().decode())["error"], "Endpoint not found")
 
+            req_head = urllib.request.Request(f"http://127.0.0.1:{port}/api/health", method="HEAD")
+            with urllib.request.urlopen(req_head, timeout=5) as head_resp:
+                self.assertEqual(head_resp.status, 200)
+                self.assertEqual(head_resp.headers.get("X-Content-Type-Options"), "nosniff")
+                self.assertEqual(head_resp.read(), b"")
+
             req_malformed = urllib.request.Request(
                 f"http://127.0.0.1:{port}/api/tasks",
                 data=b"{not-valid-json",
@@ -216,6 +222,17 @@ class TestBackendApi(unittest.TestCase):
         self.assertEqual(_parse_port("0"), 8000)
         self.assertEqual(_parse_port("70000"), 8000)
         self.assertEqual(_parse_port(None), 8000)
+
+    def test_whitespace_status_filter_and_empty_task_id(self):
+        status_all, all_tasks = get_all_tasks()
+        status_ws, ws_tasks = get_all_tasks("   ")
+        self.assertEqual(status_all, 200)
+        self.assertEqual(status_ws, 200)
+        self.assertEqual(len(ws_tasks), len(all_tasks))
+
+        bad_status, bad_data = update_task_status("   ", {"status": "DONE"})
+        self.assertEqual(bad_status, 400)
+        self.assertIn("Invalid task identifier", bad_data["error"])
 
 
 if __name__ == "__main__":

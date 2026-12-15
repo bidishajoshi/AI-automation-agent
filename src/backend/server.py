@@ -47,29 +47,36 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
 
-    def do_GET(self):
+    def _route_read_request(self, send_body: bool = True):
         parsed = urlparse(self.path)
         if parsed.path == "/api/tasks":
             query_params = parse_qs(parsed.query)
             raw_status = query_params.get("status", [None])[0]
             status_filter = raw_status.strip().upper() if isinstance(raw_status, str) and raw_status.strip() else None
             status, data = get_all_tasks(status_filter=status_filter)
-            self._send_json(status, data)
+            self._send_json(status, data, send_body=send_body)
         elif parsed.path == "/api/metrics":
             status, data = get_system_metrics()
-            self._send_json(status, data)
+            self._send_json(status, data, send_body=send_body)
         elif parsed.path == "/api/history":
             status, data = get_commit_history()
-            self._send_json(status, data)
+            self._send_json(status, data, send_body=send_body)
         elif parsed.path == "/api/health":
-            self._send_json(200, {"status": "healthy", "service": "DevPulse Backend"})
+            self._send_json(200, {"status": "healthy", "service": "DevPulse Backend"}, send_body=send_body)
         elif parsed.path.startswith("/api/"):
-            self._send_json(404, {"error": "Endpoint not found"})
+            self._send_json(404, {"error": "Endpoint not found"}, send_body=send_body)
         elif any(part.startswith(".") for part in unquote(parsed.path).split("/") if part):
-            self._send_json(404, {"error": "Resource not found"})
-        else:
-            # Fall back to serving static frontend
+            self._send_json(404, {"error": "Resource not found"}, send_body=send_body)
+        elif send_body:
             super().do_GET()
+        else:
+            super().do_HEAD()
+
+    def do_GET(self):
+        self._route_read_request(send_body=True)
+
+    def do_HEAD(self):
+        self._route_read_request(send_body=False)
 
     def _read_json_body(self):
         try:
@@ -121,7 +128,7 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
         else:
             self._send_json(404, {"error": "Endpoint not found"})
 
-    def _send_json(self, status: int, data: Any):
+    def _send_json(self, status: int, data: Any, send_body: bool = True):
         payload = json.dumps(data).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
@@ -131,6 +138,8 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
+        if not send_body:
+            return
         try:
             self.wfile.write(payload)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):

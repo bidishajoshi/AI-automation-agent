@@ -76,9 +76,9 @@ def _next_task_id() -> str:
 
 
 def get_all_tasks(status_filter: Optional[str] = None) -> Tuple[int, List[Dict[str, Any]]]:
+    normalized = status_filter.strip().upper() if isinstance(status_filter, str) else ""
     with _STORE_LOCK:
-        if status_filter:
-            normalized = status_filter.strip().upper()
+        if normalized:
             filtered = [t.to_dict() for t in _TASKS_STORE if t.status == normalized]
             return 200, filtered
         return 200, [t.to_dict() for t in _TASKS_STORE]
@@ -134,6 +134,8 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
 
 
 def update_task_status(task_id: str, payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+    if not isinstance(task_id, str) or not task_id.strip():
+        return 400, {"error": "Invalid task identifier"}
     if not isinstance(payload, dict):
         return 400, {"error": "Task update payload must be a JSON object"}
 
