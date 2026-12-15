@@ -115,6 +115,13 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('transition: opacity 200ms ease, transform 200ms ease;', comp_css)
         self.assertIn('max-width: none;', self.responsive_css)
 
+    def test_light_muted_contrast_table_hover_and_action_wrap(self):
+        """Ensure WCAG AA light muted contrast, table row hover, and mobile action wrapping exist."""
+        comp_css = (self.root_dir / "src" / "frontend" / "css" / "components.css").read_text(encoding="utf-8")
+        self.assertIn('--text-muted: #526075;', self.base_css)
+        self.assertIn('.data-table tbody tr:hover', comp_css)
+        self.assertIn('flex-wrap: wrap;', self.responsive_css)
+
 
 if __name__ == "__main__":
     unittest.main()

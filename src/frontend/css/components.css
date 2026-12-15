@@ -451,6 +451,10 @@ body[data-theme="light"] .cat-opt { color: #b45309; }
   font-size: 0.75rem;
 }
 
+.data-table tbody tr:hover {
+  background-color: rgba(var(--primary-rgb), 0.06);
+}
+
 /* Toasts */
 .toast-container {
   position: fixed;
