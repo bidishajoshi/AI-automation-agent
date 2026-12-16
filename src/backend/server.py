@@ -52,8 +52,12 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/tasks":
             query_params = parse_qs(parsed.query)
             raw_status = query_params.get("status", [None])[0]
+            raw_priority = query_params.get("priority", [None])[0]
             status_filter = raw_status.strip().upper() if isinstance(raw_status, str) and raw_status.strip() else None
-            status, data = get_all_tasks(status_filter=status_filter)
+            priority_filter = (
+                raw_priority.strip().upper() if isinstance(raw_priority, str) and raw_priority.strip() else None
+            )
+            status, data = get_all_tasks(status_filter=status_filter, priority_filter=priority_filter)
             self._send_json(status, data, send_body=send_body)
         elif parsed.path == "/api/metrics":
             status, data = get_system_metrics()
@@ -90,6 +94,9 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
             return None
 
         body = self.rfile.read(content_length) if content_length > 0 else b""
+        if content_length > 0 and len(body) < content_length:
+            self._send_json(400, {"error": "Incomplete request body"})
+            return None
         try:
             payload = json.loads(body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):

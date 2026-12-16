@@ -75,13 +75,19 @@ def _next_task_id() -> str:
     return f"task-{max_num + 1}"
 
 
-def get_all_tasks(status_filter: Optional[str] = None) -> Tuple[int, List[Dict[str, Any]]]:
-    normalized = status_filter.strip().upper() if isinstance(status_filter, str) else ""
+def get_all_tasks(
+    status_filter: Optional[str] = None,
+    priority_filter: Optional[str] = None,
+) -> Tuple[int, List[Dict[str, Any]]]:
+    norm_status = status_filter.strip().upper() if isinstance(status_filter, str) else ""
+    norm_priority = priority_filter.strip().upper() if isinstance(priority_filter, str) else ""
     with _STORE_LOCK:
-        if normalized:
-            filtered = [t.to_dict() for t in _TASKS_STORE if t.status == normalized]
-            return 200, filtered
-        return 200, [t.to_dict() for t in _TASKS_STORE]
+        tasks = _TASKS_STORE
+        if norm_status:
+            tasks = [t for t in tasks if t.status == norm_status]
+        if norm_priority:
+            tasks = [t for t in tasks if t.priority == norm_priority]
+        return 200, [t.to_dict() for t in tasks]
 
 
 def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:

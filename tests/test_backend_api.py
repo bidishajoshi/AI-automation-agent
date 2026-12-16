@@ -3,6 +3,7 @@ Backend API Unit Tests
 """
 
 import json
+import socket
 import threading
 import unittest
 import urllib.error
@@ -36,6 +37,14 @@ class TestBackendApi(unittest.TestCase):
         self.assertGreaterEqual(len(done_tasks), 1)
         for task in done_tasks:
             self.assertEqual(task["status"], "DONE")
+
+    def test_get_all_tasks_with_priority_filter(self):
+        status, high_tasks = get_all_tasks(status_filter="done", priority_filter="high")
+        self.assertEqual(status, 200)
+        self.assertGreaterEqual(len(high_tasks), 1)
+        for task in high_tasks:
+            self.assertEqual(task["status"], "DONE")
+            self.assertEqual(task["priority"], "HIGH")
 
     def test_create_task_success(self):
         payload = {
@@ -201,6 +210,27 @@ class TestBackendApi(unittest.TestCase):
                 self.assertEqual(head_resp.status, 200)
                 self.assertEqual(head_resp.headers.get("X-Content-Type-Options"), "nosniff")
                 self.assertEqual(head_resp.read(), b"")
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tasks?status=DONE&priority=HIGH", timeout=5) as filtered_resp:
+                self.assertEqual(filtered_resp.status, 200)
+                filtered_items = json.loads(filtered_resp.read().decode())
+                self.assertGreaterEqual(len(filtered_items), 1)
+                self.assertTrue(all(t["status"] == "DONE" and t["priority"] == "HIGH" for t in filtered_items))
+
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as sock:
+                sock.sendall(
+                    b"POST /api/tasks HTTP/1.1\r\nHost: localhost\r\nContent-Length: 100\r\nConnection: close\r\n\r\n{\"title\":1}"
+                )
+                sock.shutdown(socket.SHUT_WR)
+                chunks = []
+                while True:
+                    chunk = sock.recv(4096)
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                raw_resp = b"".join(chunks).decode("utf-8", errors="replace")
+            self.assertIn("400", raw_resp)
+            self.assertIn("Incomplete request body", raw_resp)
 
             req_malformed = urllib.request.Request(
                 f"http://127.0.0.1:{port}/api/tasks",
