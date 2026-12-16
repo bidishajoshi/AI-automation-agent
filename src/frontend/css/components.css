@@ -310,6 +310,14 @@ body[data-theme="light"] .cat-opt { color: #b45309; }
   overflow-wrap: anywhere;
 }
 
+.task-file {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  margin-bottom: var(--spacing-sm);
+  overflow-wrap: anywhere;
+}
+
 .task-meta {
   display: flex;
   justify-content: space-between;
@@ -453,6 +461,20 @@ body[data-theme="light"] .cat-opt { color: #b45309; }
 
 .data-table tbody tr:hover {
   background-color: rgba(var(--primary-rgb), 0.06);
+}
+
+.status-passed {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.status-failed {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.muted-cell {
+  color: var(--text-muted);
 }
 
 /* Toasts */

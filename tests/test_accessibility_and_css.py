@@ -122,6 +122,15 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('.data-table tbody tr:hover', comp_css)
         self.assertIn('flex-wrap: wrap;', self.responsive_css)
 
+    def test_task_file_status_classes_and_desktop_backdrop(self):
+        """Ensure task-file, table status classes, and desktop sidebar backdrop hiding exist."""
+        layout_css = (self.root_dir / "src" / "frontend" / "css" / "layout.css").read_text(encoding="utf-8")
+        comp_css = (self.root_dir / "src" / "frontend" / "css" / "components.css").read_text(encoding="utf-8")
+        self.assertIn('.task-file', comp_css)
+        self.assertIn('.status-passed', comp_css)
+        self.assertIn('.status-failed', comp_css)
+        self.assertIn('.sidebar-backdrop', layout_css)
+
 
 if __name__ == "__main__":
     unittest.main()

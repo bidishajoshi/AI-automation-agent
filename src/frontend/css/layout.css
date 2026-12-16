@@ -141,6 +141,10 @@
   transition: transform var(--transition-normal);
 }
 
+.sidebar-backdrop {
+  display: none;
+}
+
 .sidebar-nav {
   padding: 0 var(--spacing-sm);
 }
