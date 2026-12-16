@@ -269,6 +269,9 @@ console.log('COMPONENTS_RUNTIME_OK');
         self.assertIn("this._refreshSeq", app_content)
         self.assertIn("targetFileError.textContent", app_content)
         self.assertIn("t.targetFile", app_content)
+        self.assertIn("_closeSidebar", app_content)
+        self.assertIn("_setActiveNavLink", app_content)
+        self.assertIn("e.key === 'Tab' && isModalOpen", app_content)
 
         node_bin = shutil.which("node")
         if not node_bin:

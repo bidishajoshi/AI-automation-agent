@@ -29,7 +29,34 @@ class App {
     this.setupFilters();
     this.setupKeyboardShortcuts();
     this.taskBoard.bindInteractions(() => this.refreshData());
+    const initialHash = typeof window !== 'undefined' && window.location ? window.location.hash.replace(/^#/, '') : '';
+    if (['dashboard', 'tasks', 'analytics', 'history'].includes(initialHash)) {
+      this._setActiveNavLink(initialHash);
+      this.switchView(initialHash);
+    }
     await this.refreshData();
+  }
+
+  _closeSidebar(restoreFocus = false) {
+    const toggleBtn = qs('#sidebarToggle');
+    const sidebar = qs('#appSidebar');
+    if (sidebar && sidebar.classList.contains('sidebar-open')) {
+      sidebar.classList.remove('sidebar-open');
+      if (toggleBtn) {
+        toggleBtn.setAttribute('aria-expanded', 'false');
+        if (restoreFocus && typeof toggleBtn.focus === 'function') toggleBtn.focus();
+      }
+    }
+  }
+
+  _setActiveNavLink(view) {
+    const navLinks = document.querySelectorAll('.nav-link');
+    navLinks.forEach(l => {
+      const isMatch = l.dataset && l.dataset.view === view;
+      l.classList.toggle('active', isMatch);
+      if (isMatch) l.setAttribute('aria-current', 'page');
+      else l.removeAttribute('aria-current');
+    });
   }
 
   setupNavigation() {
@@ -37,13 +64,6 @@ class App {
     const toggleBtn = qs('#sidebarToggle');
     const sidebar = qs('#appSidebar');
     const backdrop = qs('#sidebarBackdrop');
-
-    const closeSidebar = () => {
-      if (sidebar && sidebar.classList.contains('sidebar-open')) {
-        sidebar.classList.remove('sidebar-open');
-        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
-      }
-    };
 
     if (toggleBtn && sidebar) {
       on(toggleBtn, 'click', () => {
@@ -53,7 +73,7 @@ class App {
     }
 
     if (backdrop) {
-      on(backdrop, 'click', closeSidebar);
+      on(backdrop, 'click', () => this._closeSidebar(false));
     }
 
     // View switching
@@ -62,20 +82,12 @@ class App {
       on(link, 'click', (e) => {
         e.preventDefault();
         const view = link.dataset.view;
+        this._setActiveNavLink(view);
         this.switchView(view);
-
-        navLinks.forEach(l => {
-          l.classList.remove('active');
-          l.removeAttribute('aria-current');
-        });
-        link.classList.add('active');
-        link.setAttribute('aria-current', 'page');
-
-        // Close sidebar on mobile
-        if (sidebar) {
-          sidebar.classList.remove('sidebar-open');
-          if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+        if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(null, '', `#${view}`);
         }
+        this._closeSidebar(false);
       });
     });
 
@@ -276,10 +288,29 @@ class App {
       const activeEl = document.activeElement;
       const activeTag = activeEl ? activeEl.tagName : '';
       const isEditable = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT' || (activeEl && activeEl.isContentEditable);
+      const modal = qs('#taskModal');
+      const isModalOpen = Boolean(modal && modal.classList.contains('open'));
+
+      if (e.key === 'Tab' && isModalOpen) {
+        const focusable = Array.from(
+          modal.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+        );
+        if (focusable.length > 0) {
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (e.shiftKey && (activeEl === first || !modal.contains(activeEl))) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && (activeEl === last || !modal.contains(activeEl))) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
 
       if (e.key === 'Escape') {
-        const modal = qs('#taskModal');
-        if (modal && modal.classList.contains('open')) {
+        if (isModalOpen) {
           if (typeof this._closeTaskModal === 'function') {
             this._closeTaskModal(true);
           } else {
@@ -287,13 +318,8 @@ class App {
             modal.setAttribute('aria-hidden', 'true');
           }
         }
-        const sidebar = qs('#appSidebar');
-        if (sidebar && sidebar.classList.contains('sidebar-open')) {
-          sidebar.classList.remove('sidebar-open');
-          const toggleBtn = qs('#sidebarToggle');
-          if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
-        }
-      } else if (e.key === '/' && !isEditable) {
+        this._closeSidebar(true);
+      } else if (e.key === '/' && !isEditable && !isModalOpen) {
         const search = qs('#globalSearch');
         if (search && search.offsetParent !== null) {
           e.preventDefault();
