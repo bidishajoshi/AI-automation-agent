@@ -207,6 +207,34 @@ class TestAutonomousAgent(unittest.TestCase):
             report_text = report_path.read_text(encoding="utf-8")
             self.assertIn("fix: handle a \\| b pipe", report_text)
 
+    def test_scan_prioritizes_agent_code_over_docs_and_handles_invalid_utf8(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_agent = AutonomousContributionAgent(dry_run=True)
+            tmp_agent.workspace_root = Path(tmpdir)
+            tmp_agent.memory = {"inspected_files": {}}
+            agent_dir = Path(tmpdir) / ".github" / "agent"
+            agent_dir.mkdir(parents=True, exist_ok=True)
+            (agent_dir / "helper.py").write_text("x = 1\n", encoding="utf-8")
+            (Path(tmpdir) / "README.md").write_text("# Doc\n", encoding="utf-8")
+
+            ordered = [p.relative_to(Path(tmpdir)).as_posix() for p in tmp_agent.scan_project_files()]
+            self.assertEqual(ordered, [".github/agent/helper.py", "README.md"])
+
+            bad_bytes_file = Path(tmpdir) / "bad.py"
+            bad_bytes_file.write_bytes(b"val = 1\n# \xff\xfe\n")
+            with patch.object(tmp_agent, "run_test_suite", return_value=(True, "ok")):
+                ok = tmp_agent.execute_task(
+                    {
+                        "file_path": "bad.py",
+                        "category": "BUG_FIX",
+                        "task_summary": "Update val safely",
+                        "commit_message": "fix: update val",
+                        "original_snippet": "val = 1",
+                        "improved_snippet": "val = 2",
+                    }
+                )
+            self.assertTrue(ok)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -228,8 +228,8 @@ class AutonomousContributionAgent:
 
         def sort_key(path: Path) -> Tuple[int, str, str]:
             rel = path.relative_to(self.workspace_root).as_posix()
-            # Prioritize src/ and tests/ ahead of docs, and oldest inspected timestamp first
-            is_code = 0 if rel.startswith(("src/", "tests/")) else 1
+            # Prioritize src/, tests/, and agent source ahead of docs, oldest inspected first
+            is_code = 0 if rel.startswith(("src/", "tests/", ".github/agent/")) else 1
             last_seen = inspected_map.get(rel, "")
             return (is_code, last_seen, rel)
 
@@ -452,7 +452,7 @@ class AutonomousContributionAgent:
             print(f"[FAIL] Target file does not exist: {file_path_str}")
             return False
 
-        original_content = target_file.read_text(encoding="utf-8")
+        original_content = target_file.read_text(encoding="utf-8", errors="replace")
         applied = False
 
         if "apply_fn" in task and callable(task["apply_fn"]):
@@ -589,8 +589,9 @@ class AutonomousContributionAgent:
             report_lines.append("| :--- | :--- | :--- | :--- |")
             for commit in self.session_commits:
                 msg_cell = str(commit.get("message", "")).replace("|", "\\|")
+                file_cell = str(commit.get("file", "")).replace("|", "\\|")
                 report_lines.append(
-                    f"| `{commit['hash']}` | `{commit['category']}` | {msg_cell} | `{commit['file']}` |"
+                    f"| `{commit['hash']}` | `{commit['category']}` | {msg_cell} | `{file_cell}` |"
                 )
         else:
             report_lines.append(
@@ -626,7 +627,8 @@ class AutonomousContributionAgent:
         # Avoid overwriting an already committed daily report when 0 new commits were made
         should_write_file = True
         if not self.session_commits and report_file.exists():
-            code, tracked, _ = self.run_command(["git", "ls-files", "--error-unmatch", str(report_file.relative_to(self.workspace_root))])
+            report_rel_posix = report_file.relative_to(self.workspace_root).as_posix()
+            code, tracked, _ = self.run_command(["git", "ls-files", "--error-unmatch", report_rel_posix])
             if code == 0 and tracked.strip():
                 should_write_file = False
 
@@ -684,7 +686,7 @@ class AutonomousContributionAgent:
                 if len(opportunities) >= self.target_commits + 2:
                     break
                 rel_path = s_file.relative_to(self.workspace_root).as_posix()
-                content = s_file.read_text(encoding="utf-8")
+                content = s_file.read_text(encoding="utf-8", errors="replace")
                 prompt = ANALYSIS_PROMPT_TEMPLATE.format(
                     file_path=rel_path,
                     language=s_file.suffix.lstrip("."),
