@@ -230,11 +230,14 @@ const {{ Analytics }} = await import('{analytics_uri}');
 
 const board = new TaskBoard({{}});
 board.renderTasks([
-  {{ id: 't-1', title: 'Lowercase task', status: 'done', priority: 'high' }},
-  {{ id: 't-2', title: 'Unknown status', status: 'UNKNOWN', priority: 'HIGH' }}
+  {{ id: 't-1', title: 'Lowercase task', status: 'done', priority: 'high', targetFile: 'src/frontend/css/base.css' }},
+  {{ id: '', title: 'ID-less task', status: 'UNKNOWN', priority: 'HIGH' }}
 ], 'high');
 assert.equal(bySelector.get('#doneCounter').textContent, 1);
 assert.equal(bySelector.get('#todoCounter').textContent, 1);
+assert.ok(bySelector.get('#doneCards').children[0].innerHTML.includes('src/frontend/css/base.css'));
+assert.equal(bySelector.get('#doneCards').children[0].attributes.role, 'button');
+assert.equal(bySelector.get('#todoCards').children[0].attributes.role, undefined);
 
 const dash = new Dashboard();
 dash.updateMetrics({{ health: 140, commits: -3, target: 0, a11yScore: 105, latencyMs: -9 }});
@@ -244,9 +247,16 @@ assert.equal(bySelector.get('#a11yScoreVal').textContent, '100%');
 assert.equal(bySelector.get('#uiLatencyVal').textContent, '0ms');
 
 const analytics = new Analytics();
-analytics.renderHistory([{{ timestamp: '2026-12-14', category: 'BUG_FIX', description: 'Test', filePath: 'a.js', commitHash: '   ' }}]);
-assert.equal(historyBody.children.length, 1);
+analytics.renderHistory([
+  {{ timestamp: '2026-12-14', category: 'BUG_FIX', description: 'Test', filePath: 'a.js', commitHash: '   ' }},
+  {{ timestamp: '2026-12-15', category: 'BUG_FIX', description: 'Fail case', filePath: '', status: 'FAILED', commitHash: '123456789' }}
+]);
+assert.equal(historyBody.children.length, 2);
 assert.ok(historyBody.children[0].innerHTML.includes('<code>pending</code>'));
+assert.ok(historyBody.children[0].innerHTML.includes('status-passed'));
+assert.ok(historyBody.children[1].innerHTML.includes('status-failed'));
+assert.ok(historyBody.children[1].innerHTML.includes('<code>1234567</code>'));
+assert.ok(historyBody.children[1].innerHTML.includes('muted-cell'));
 console.log('COMPONENTS_RUNTIME_OK');
 """
         res = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True)

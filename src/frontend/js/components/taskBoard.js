@@ -3,7 +3,7 @@
  */
 
 import { qs, showToast, escapeHTML } from '../utils/dom.js';
-import { formatCategory, formatDate } from '../utils/formatters.js';
+import { formatCategory, formatDate, truncate } from '../utils/formatters.js';
 
 const STAGE_ORDER = ['TODO', 'IN_PROGRESS', 'VALIDATING', 'DONE'];
 
@@ -99,18 +99,26 @@ export class TaskBoard {
 
       const card = document.createElement('div');
       card.className = 'task-card';
-      card.tabIndex = 0;
-      card.setAttribute('role', 'button');
-      card.dataset.taskId = task.id || '';
+      const taskId = task.id != null ? String(task.id).trim() : '';
+      card.dataset.taskId = taskId;
       card.dataset.status = status;
-      card.setAttribute('aria-label', `${task.title || 'Task'} (${status}), click or press Enter to advance stage`);
+      if (taskId) {
+        card.tabIndex = 0;
+        card.setAttribute('role', 'button');
+        card.setAttribute('aria-label', `${task.title || 'Task'} (${status}), click or press Enter to advance stage`);
+      }
 
       const catInfo = formatCategory(task.category);
       const formattedDate = escapeHTML(formatDate(task.updatedAt || task.createdAt));
+      const cleanTargetFile = typeof task.targetFile === 'string' ? task.targetFile.trim() : '';
+      const targetFileMarkup = cleanTargetFile
+        ? `<div class="task-file"><code>${escapeHTML(truncate(cleanTargetFile, 40))}</code></div>`
+        : '';
 
       card.innerHTML = `
         <span class="task-category ${escapeHTML(catInfo.class)}">${escapeHTML(catInfo.label)}</span>
         <h4 class="task-title">${escapeHTML(task.title)}</h4>
+        ${targetFileMarkup}
         <div class="task-meta">
           <span>${escapeHTML(task.priority || 'MEDIUM')} Priority</span>
           <span>${formattedDate}</span>

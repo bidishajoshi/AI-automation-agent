@@ -30,7 +30,10 @@ export class Analytics {
       const rawTimestampEscaped = escapeHTML(rawTimestamp);
       const category = escapeHTML(entry.category || 'GENERAL');
       const description = escapeHTML(entry.description || '');
-      const filePath = escapeHTML(entry.filePath || '');
+      const cleanFile = typeof entry.filePath === 'string' ? entry.filePath.trim() : '';
+      const fileCell = cleanFile ? `<code>${escapeHTML(cleanFile)}</code>` : '<span class="muted-cell">—</span>';
+      const rawStatus = typeof entry.status === 'string' && entry.status.trim() ? entry.status.trim().toUpperCase() : 'PASSED';
+      const statusClass = rawStatus === 'FAILED' ? 'status-failed' : 'status-passed';
       const rawHash = entry.commitHash != null ? String(entry.commitHash).trim() : '';
       const commitHash = escapeHTML(rawHash ? rawHash.substring(0, 7) : 'pending');
 
@@ -38,8 +41,8 @@ export class Analytics {
         <td title="${rawTimestampEscaped}">${timestamp}</td>
         <td><span class="badge">${category}</span></td>
         <td>${description}</td>
-        <td><code>${filePath}</code></td>
-        <td><span style="color: var(--success); font-weight:600;">PASSED</span></td>
+        <td>${fileCell}</td>
+        <td><span class="${statusClass}">${escapeHTML(rawStatus)}</span></td>
         <td><code>${commitHash}</code></td>
       `;
       this.historyTableBody.appendChild(row);
