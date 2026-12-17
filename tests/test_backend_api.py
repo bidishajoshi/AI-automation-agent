@@ -15,6 +15,7 @@ from src.backend.server import DevPulseHandler, _parse_port
 from src.backend.handlers import (
     _TASKS_STORE,
     get_all_tasks,
+    get_task_by_id,
     create_task,
     update_task_status,
     get_system_metrics,
@@ -200,6 +201,14 @@ class TestBackendApi(unittest.TestCase):
                 self.assertEqual(patched.status, 200)
                 self.assertEqual(json.loads(patched.read().decode())["status"], "DONE")
 
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tasks/{body['id']}", timeout=5) as single_resp:
+                self.assertEqual(single_resp.status, 200)
+                self.assertEqual(json.loads(single_resp.read().decode())["id"], body["id"])
+
+            with self.assertRaises(urllib.error.HTTPError) as missing_ctx:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tasks/task-missing-999", timeout=5)
+            self.assertEqual(missing_ctx.exception.code, 404)
+
             with self.assertRaises(urllib.error.HTTPError) as unknown_ctx:
                 urllib.request.urlopen(f"http://127.0.0.1:{port}/api/unknown", timeout=5)
             self.assertEqual(unknown_ctx.exception.code, 404)
@@ -263,6 +272,12 @@ class TestBackendApi(unittest.TestCase):
         bad_status, bad_data = update_task_status("   ", {"status": "DONE"})
         self.assertEqual(bad_status, 400)
         self.assertIn("Invalid task identifier", bad_data["error"])
+
+        ok_get, task_obj = get_task_by_id("task-101")
+        self.assertEqual(ok_get, 200)
+        self.assertEqual(task_obj["id"], "task-101")
+        self.assertEqual(get_task_by_id("   ")[0], 400)
+        self.assertEqual(get_task_by_id("task-nope")[0], 404)
 
 
 if __name__ == "__main__":

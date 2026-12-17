@@ -90,6 +90,17 @@ def get_all_tasks(
         return 200, [t.to_dict() for t in tasks]
 
 
+def get_task_by_id(task_id: str) -> Tuple[int, Dict[str, Any]]:
+    if not isinstance(task_id, str) or not task_id.strip():
+        return 400, {"error": "Invalid task identifier"}
+    clean_id = task_id.strip()
+    with _STORE_LOCK:
+        for task in _TASKS_STORE:
+            if task.id == clean_id:
+                return 200, task.to_dict()
+    return 404, {"error": f"Task '{clean_id}' not found"}
+
+
 def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
     if not isinstance(payload, dict):
         return 400, {"error": "Task payload must be a JSON object"}

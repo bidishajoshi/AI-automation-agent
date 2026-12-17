@@ -17,6 +17,7 @@ if PROJECT_ROOT not in sys.path:
 
 from src.backend.handlers import (
     get_all_tasks,
+    get_task_by_id,
     create_task,
     update_task_status,
     get_system_metrics,
@@ -47,6 +48,16 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
 
+    @staticmethod
+    def _extract_task_id(path: str) -> Optional[str]:
+        prefix = "/api/tasks/"
+        if not path.startswith(prefix) or len(path) <= len(prefix):
+            return None
+        task_id = unquote(path[len(prefix):]).strip("/")
+        if not task_id or "/" in task_id or "\\" in task_id:
+            return ""
+        return task_id
+
     def _route_read_request(self, send_body: bool = True):
         parsed = urlparse(self.path)
         if parsed.path == "/api/tasks":
@@ -58,6 +69,13 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
                 raw_priority.strip().upper() if isinstance(raw_priority, str) and raw_priority.strip() else None
             )
             status, data = get_all_tasks(status_filter=status_filter, priority_filter=priority_filter)
+            self._send_json(status, data, send_body=send_body)
+        elif parsed.path.startswith("/api/tasks/"):
+            task_id = self._extract_task_id(parsed.path)
+            if not task_id:
+                self._send_json(400, {"error": "Invalid task identifier"}, send_body=send_body)
+                return
+            status, data = get_task_by_id(task_id)
             self._send_json(status, data, send_body=send_body)
         elif parsed.path == "/api/metrics":
             status, data = get_system_metrics()
@@ -121,10 +139,9 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
 
     def do_PATCH(self):
         parsed = urlparse(self.path)
-        prefix = "/api/tasks/"
-        if parsed.path.startswith(prefix) and len(parsed.path) > len(prefix):
-            task_id = unquote(parsed.path[len(prefix):]).strip("/")
-            if not task_id or "/" in task_id or "\\" in task_id:
+        task_id = self._extract_task_id(parsed.path)
+        if task_id is not None:
+            if not task_id:
                 self._send_json(400, {"error": "Invalid task identifier"})
                 return
             payload = self._read_json_body()
