@@ -41,7 +41,7 @@
       </div>
 
       <div class="header-right">
-        <div class="live-status-pill" id="systemHealthPill">
+        <div class="live-status-pill" id="systemHealthPill" role="status" aria-live="polite">
           <span class="status-dot status-healthy"></span>
           <span class="status-label">Autonomous Agent: Active</span>
         </div>
@@ -126,10 +126,10 @@
       <!-- Main Content Area -->
       <main class="app-main" id="mainContent" role="main">
         <!-- Dashboard Section -->
-        <section id="dashboardSection" class="view-section active">
+        <section id="dashboardSection" class="view-section active" aria-labelledby="dashboardHeading">
           <div class="section-header">
             <div>
-              <h2 class="section-title">Autonomous Project Overview</h2>
+              <h2 id="dashboardHeading" class="section-title">Autonomous Project Overview</h2>
               <p class="section-subtitle">Real-time health telemetry, continuous improvements and repository metrics.</p>
             </div>
             <div class="action-group">
@@ -261,10 +261,10 @@
         </section>
 
         <!-- Task Details & History Section -->
-        <section id="historySection" class="view-section" style="display: none;">
+        <section id="historySection" class="view-section" style="display: none;" aria-labelledby="historyHeading">
           <div class="section-header">
             <div>
-              <h2 class="section-title">Autonomous Execution Log</h2>
+              <h2 id="historyHeading" class="section-title">Autonomous Execution Log</h2>
               <p class="section-subtitle">Verified record of automated fixes, code reviews and Git commits.</p>
             </div>
           </div>

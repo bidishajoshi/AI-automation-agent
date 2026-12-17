@@ -131,6 +131,14 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('.status-failed', comp_css)
         self.assertIn('.sidebar-backdrop', layout_css)
 
+    def test_section_landmarks_live_status_and_modal_close_target(self):
+        """Ensure view sections expose aria-labelledby, live status uses polite region, and modal close is sized."""
+        comp_css = (self.root_dir / "src" / "frontend" / "css" / "components.css").read_text(encoding="utf-8")
+        self.assertIn('aria-labelledby="dashboardHeading"', self.html_content)
+        self.assertIn('aria-labelledby="historyHeading"', self.html_content)
+        self.assertIn('id="systemHealthPill" role="status" aria-live="polite"', self.html_content)
+        self.assertIn('.modal-header .btn-icon', comp_css)
+
 
 if __name__ == "__main__":
     unittest.main()
