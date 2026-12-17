@@ -25,9 +25,11 @@ export const formatCategory = (category) => {
     ERROR_HANDLING: { label: 'Error Handling', class: 'cat-error' },
     UI_POLISH: { label: 'UI Polish', class: 'cat-polish' },
     OPTIMIZATION: { label: 'Optimization', class: 'cat-opt' },
-    BUG_FIX: { label: 'Bug Fix', class: 'cat-error' }
+    BUG_FIX: { label: 'Bug Fix', class: 'cat-error' },
+    TEST_EXPANSION: { label: 'Test Expansion', class: 'cat-a11y' }
   };
-  return map[category] || { label: category || 'General', class: 'cat-polish' };
+  const key = typeof category === 'string' ? category.trim().toUpperCase() : '';
+  return map[key] || { label: key || 'General', class: 'cat-polish' };
 };
 
 export const truncate = (text, maxLength = 60) => {

@@ -42,6 +42,7 @@ export const showToast = (message, type = 'success', duration = 3000) => {
   const toast = document.createElement('div');
   toast.className = `toast toast-${safeType}`;
   toast.setAttribute('role', 'status');
+  toast.title = 'Click to dismiss';
   toast.textContent = message == null ? '' : String(message);
 
   let dismissed = false;
@@ -69,11 +70,12 @@ export const createElementWithAttributes = (tag, attributes = {}, children = [])
   const el = document.createElement(tag.trim());
   if (attributes && typeof attributes === 'object') {
     Object.entries(attributes).forEach(([key, val]) => {
-      if (val !== undefined && val !== null) {
-        if (key === 'className') el.className = String(val);
-        else if (key === 'textContent') el.textContent = String(val);
-        else el.setAttribute(key, String(val));
-      }
+      if (val === undefined || val === null) return;
+      const lowerKey = key.toLowerCase();
+      if (/^on/i.test(key) || lowerKey === 'innerhtml' || lowerKey === 'outerhtml') return;
+      if (key === 'className') el.className = String(val);
+      else if (key === 'textContent') el.textContent = String(val);
+      else el.setAttribute(key, String(val));
     });
   }
   if (Array.isArray(children)) {

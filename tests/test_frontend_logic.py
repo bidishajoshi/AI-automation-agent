@@ -78,8 +78,8 @@ class TestFrontendLogic(unittest.TestCase):
         script = f"""
 import assert from 'node:assert/strict';
 import {{ validateTaskInput, sanitizeInput }} from '{val_uri}';
-import {{ formatDate, formatRelativeTime, truncate }} from '{fmt_uri}';
-import {{ escapeHTML }} from '{dom_uri}';
+import {{ formatDate, formatRelativeTime, truncate, formatCategory }} from '{fmt_uri}';
+import {{ escapeHTML, createElementWithAttributes }} from '{dom_uri}';
 
 assert.equal(sanitizeInput('  <b>hi</b>  '), 'bhi/b');
 assert.equal(sanitizeInput('clean\\u0000\\u0007text'), 'cleantext');
@@ -108,9 +108,21 @@ assert.equal(truncate('abcdef', -5), 'abcdef');
 assert.equal(truncate('abcdef', Number.NaN), 'abcdef');
 assert.equal(truncate(12345, 3), '123...');
 assert.equal(truncate(null, 5), '');
+assert.equal(formatCategory(' accessibility ').label, 'Accessibility');
+assert.equal(formatCategory('test_expansion').label, 'Test Expansion');
+assert.equal(formatCategory({{}}).label, 'General');
 
 assert.equal(escapeHTML(0), '0');
 assert.equal(escapeHTML('<script>"x"</script>'), '&lt;script&gt;&quot;x&quot;&lt;/script&gt;');
+globalThis.document = {{
+  createElement: () => ({{ attrs: {{}}, setAttribute(k, v) {{ this.attrs[k] = v; }} }}),
+  createTextNode: (t) => t
+}};
+const safeEl = createElementWithAttributes('span', {{ className: 'badge', onclick: 'alert(1)', innerHTML: 'x', 'data-id': '42' }});
+assert.equal(safeEl.className, 'badge');
+assert.equal(safeEl.attrs['data-id'], '42');
+assert.equal(safeEl.attrs.onclick, undefined);
+assert.equal(safeEl.attrs.innerHTML, undefined);
 console.log('JS_RUNTIME_OK');
 """
         res = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True)

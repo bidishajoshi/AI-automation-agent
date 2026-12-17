@@ -114,13 +114,15 @@ export class TaskBoard {
       const targetFileMarkup = cleanTargetFile
         ? `<div class="task-file"><code>${escapeHTML(truncate(cleanTargetFile, 40))}</code></div>`
         : '';
+      const priorityLabel =
+        typeof task.priority === 'string' && task.priority.trim() ? task.priority.trim().toUpperCase() : 'MEDIUM';
 
       card.innerHTML = `
         <span class="task-category ${escapeHTML(catInfo.class)}">${escapeHTML(catInfo.label)}</span>
         <h4 class="task-title">${escapeHTML(task.title)}</h4>
         ${targetFileMarkup}
         <div class="task-meta">
-          <span>${escapeHTML(task.priority || 'MEDIUM')} Priority</span>
+          <span>${escapeHTML(priorityLabel)} Priority</span>
           <span>${formattedDate}</span>
         </div>
       `;
