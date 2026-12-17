@@ -279,6 +279,37 @@ class TestBackendApi(unittest.TestCase):
         self.assertEqual(get_task_by_id("   ")[0], 400)
         self.assertEqual(get_task_by_id("task-nope")[0], 404)
 
+    def test_task_model_and_metrics_normalization_and_concurrent_patch(self):
+        model = TaskModel(
+            id=" task-900 ",
+            title="  Normalize fields  ",
+            category=" accessibility ",
+            priority=" high ",
+            status=" done ",
+            target_file="   ",
+        )
+        self.assertEqual(model.id, "task-900")
+        self.assertEqual(model.title, "Normalize fields")
+        self.assertEqual(model.category, "ACCESSIBILITY")
+        self.assertEqual(model.priority, "HIGH")
+        self.assertEqual(model.status, "DONE")
+        self.assertIsNone(model.target_file)
+
+        metrics = SystemMetrics(health=150, commits=-2, target=0, a11y_score=-5, latency_ms=-10).to_dict()
+        self.assertEqual(metrics["health"], 100)
+        self.assertEqual(metrics["commits"], 0)
+        self.assertEqual(metrics["target"], 1)
+        self.assertEqual(metrics["a11yScore"], 0)
+        self.assertEqual(metrics["latencyMs"], 0)
+
+        try:
+            stages = ["TODO", "IN_PROGRESS", "VALIDATING", "DONE"] * 4
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                results = list(pool.map(lambda s: update_task_status("task-104", {"status": s}), stages))
+            self.assertTrue(all(code == 200 for code, _ in results))
+        finally:
+            update_task_status("task-104", {"status": "TODO"})
+
 
 if __name__ == "__main__":
     unittest.main()
