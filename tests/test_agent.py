@@ -235,6 +235,36 @@ class TestAutonomousAgent(unittest.TestCase):
                 )
             self.assertTrue(ok)
 
+    def test_valid_ai_opportunity_filter_and_python_executable_test_runner(self):
+        self.assertFalse(self.agent._is_valid_ai_opportunity(None))
+        self.assertFalse(self.agent._is_valid_ai_opportunity({"has_improvement": True}))
+        self.assertFalse(
+            self.agent._is_valid_ai_opportunity(
+                {
+                    "has_improvement": True,
+                    "original_snippet": "x = 1",
+                    "improved_snippet": "x = 1",
+                    "commit_message": "fix: noop",
+                }
+            )
+        )
+        self.assertTrue(
+            self.agent._is_valid_ai_opportunity(
+                {
+                    "has_improvement": True,
+                    "original_snippet": "x = 1",
+                    "improved_snippet": "x = 2",
+                    "commit_message": "fix: update x",
+                }
+            )
+        )
+
+        with patch.object(self.agent, "run_command", return_value=(0, "OK", "")) as mock_run:
+            passed, _ = self.agent.run_test_suite()
+        self.assertTrue(passed)
+        called_cmd = mock_run.call_args[0][0]
+        self.assertEqual(called_cmd[0], sys.executable)
+
 
 if __name__ == "__main__":
     unittest.main()

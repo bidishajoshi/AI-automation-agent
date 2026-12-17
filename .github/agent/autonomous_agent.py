@@ -200,10 +200,31 @@ class AutonomousContributionAgent:
 
     def run_test_suite(self) -> Tuple[bool, str]:
         """Execute configured test suite and return (passed, log)."""
-        test_cmd = self.config.get("test_command", "python -m unittest discover tests").split()
+        raw_cmd = str(self.config.get("test_command", "python -m unittest discover tests")).strip()
+        test_cmd = raw_cmd.split() if raw_cmd else [sys.executable, "-m", "unittest", "discover", "tests"]
+        if test_cmd and test_cmd[0] in ("python", "python3"):
+            test_cmd[0] = sys.executable
         code, out, err = self.run_command(test_cmd)
         combined_output = (out + "\n" + err).strip()
         return (code == 0), combined_output
+
+    @staticmethod
+    def _is_valid_ai_opportunity(ai_resp: Any) -> bool:
+        """Verify an AI improvement payload contains required non-empty replacement fields."""
+        if not isinstance(ai_resp, dict) or not ai_resp.get("has_improvement"):
+            return False
+        orig = ai_resp.get("original_snippet")
+        updated = ai_resp.get("improved_snippet")
+        msg = ai_resp.get("commit_message")
+        return (
+            isinstance(orig, str)
+            and bool(orig.strip())
+            and isinstance(updated, str)
+            and bool(updated.strip())
+            and orig != updated
+            and isinstance(msg, str)
+            and bool(msg.strip())
+        )
 
     def scan_project_files(self) -> List[Path]:
         """Scan eligible source files, excluding protected paths, sorted by least-recently-inspected."""
@@ -696,7 +717,7 @@ class AutonomousContributionAgent:
                 )
                 ai_resp = self.call_ai_provider(prompt)
                 self.memory.setdefault("inspected_files", {})[rel_path] = now_iso
-                if ai_resp and ai_resp.get("has_improvement"):
+                if self._is_valid_ai_opportunity(ai_resp):
                     opportunities.append(
                         {
                             "id": f"AI_{ai_resp.get('category', 'OPT')}_{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S')}_{len(opportunities)}",
