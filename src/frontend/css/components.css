@@ -417,6 +417,7 @@ body[data-theme="light"] .cat-opt { color: #b45309; }
   color: var(--danger);
   font-size: 0.75rem;
   font-weight: 500;
+  line-height: 1.3;
   min-height: 1rem;
 }
 

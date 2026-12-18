@@ -83,6 +83,10 @@
     grid-template-columns: 1fr;
   }
 
+  .kanban-column {
+    min-height: 160px;
+  }
+
   .form-row {
     grid-template-columns: 1fr;
   }

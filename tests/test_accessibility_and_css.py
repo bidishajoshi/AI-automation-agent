@@ -139,6 +139,12 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('id="systemHealthPill" role="status" aria-live="polite"', self.html_content)
         self.assertIn('.modal-header .btn-icon', comp_css)
 
+    def test_mobile_kanban_column_height_and_form_error_line_height(self):
+        """Ensure mobile stacked Kanban columns avoid excessive vertical min-height and errors wrap cleanly."""
+        comp_css = (self.root_dir / "src" / "frontend" / "css" / "components.css").read_text(encoding="utf-8")
+        self.assertIn('min-height: 160px;', self.responsive_css)
+        self.assertIn('line-height: 1.3;', comp_css)
+
 
 if __name__ == "__main__":
     unittest.main()
