@@ -33,11 +33,19 @@ export class ApiClient {
     const baseDelay = Number.isFinite(delayMs) ? Math.max(10, Math.min(delayMs, 5000)) : 500;
 
     for (let attempt = 0; attempt <= retries; attempt++) {
+      let waitMs = Math.min(baseDelay * Math.pow(2, attempt), 5000);
       try {
         const response = await this.fetchWithTimeout(url, options, 2000);
         const isTransient = response.status === 408 || response.status === 429 || response.status >= 500;
         if (response.ok || !isTransient) {
           return response;
+        }
+        const retryAfterSec =
+          response.headers && typeof response.headers.get === 'function'
+            ? Number(response.headers.get('Retry-After'))
+            : Number.NaN;
+        if (Number.isFinite(retryAfterSec) && retryAfterSec > 0) {
+          waitMs = Math.max(baseDelay, Math.min(retryAfterSec * 1000, 5000));
         }
         if (attempt === retries) throw new Error(`HTTP ${response.status}`);
       } catch (err) {
@@ -45,7 +53,6 @@ export class ApiClient {
           throw err;
         }
       }
-      const waitMs = Math.min(baseDelay * Math.pow(2, attempt), 5000);
       await new Promise(r => setTimeout(r, waitMs));
     }
   }
@@ -100,7 +107,9 @@ export class ApiClient {
     try {
       const response = await this.fetchWithRetry(`${this.baseUrl}/api/tasks`, {}, 1, 300);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return await response.json();
+      const data = await response.json();
+      if (!Array.isArray(data)) throw new Error('Invalid tasks payload');
+      return data;
     } catch {
       // Fallback to local mock tasks when backend is unreachable
       return [...this.mockTasks];
@@ -190,7 +199,11 @@ export class ApiClient {
     try {
       const response = await this.fetchWithRetry(`${this.baseUrl}/api/metrics`, {}, 1, 300);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return await response.json();
+      const data = await response.json();
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        throw new Error('Invalid metrics payload');
+      }
+      return data;
     } catch {
       return {
         health: 100,
@@ -206,7 +219,9 @@ export class ApiClient {
     try {
       const response = await this.fetchWithRetry(`${this.baseUrl}/api/history`, {}, 1, 300);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return await response.json();
+      const data = await response.json();
+      if (!Array.isArray(data)) throw new Error('Invalid history payload');
+      return data;
     } catch {
       return [
         {

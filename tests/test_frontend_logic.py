@@ -152,7 +152,10 @@ let attempts = 0;
 globalThis.fetch = async () => {{
   attempts += 1;
   if (attempts === 1) {{
-    return new Response(JSON.stringify({{ error: 'rate limited' }}), {{ status: 429 }});
+    return new Response(JSON.stringify({{ error: 'rate limited' }}), {{
+      status: 429,
+      headers: {{ 'Retry-After': '0.02' }}
+    }});
   }}
   return new Response(JSON.stringify({{ ok: true }}), {{ status: 200 }});
 }};
@@ -160,6 +163,15 @@ globalThis.fetch = async () => {{
 const retryResp = await client.fetchWithRetry('http://localhost:8000/api/tasks', {{}}, 2, 10);
 assert.equal(retryResp.status, 200);
 assert.equal(attempts, 2);
+
+globalThis.fetch = async () => new Response(JSON.stringify({{ unexpected: true }}), {{ status: 200 }});
+const fallbackTasks = await client.getTasks();
+assert.ok(Array.isArray(fallbackTasks) && fallbackTasks.length >= 1);
+const fallbackHistory = await client.getHistory();
+assert.ok(Array.isArray(fallbackHistory) && fallbackHistory.length >= 1);
+globalThis.fetch = async () => new Response(JSON.stringify(['bad-metrics']), {{ status: 200 }});
+const fallbackMetrics = await client.getMetrics();
+assert.equal(fallbackMetrics.health, 100);
 
 let postAttempts = 0;
 globalThis.fetch = async () => {{
