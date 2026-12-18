@@ -9,6 +9,7 @@ import argparse
 import ast
 import datetime
 import json
+import math
 import os
 import re
 import shutil
@@ -312,47 +313,18 @@ class AutonomousContributionAgent:
         content = message.get("content", "")
         return content if isinstance(content, str) else ""
 
-    def call_gemini_api(self, prompt: str) -> Optional[Dict[str, Any]]:
-        """Call Gemini REST API with configured model and fallbacks."""
-        if not self.api_key_gemini:
-            return None
-
-        models_to_try = [self.model] + [
-            m for m in self.config.get("fallback_models", ["gemini-2.0-flash", "gemini-1.5-flash"]) if m != self.model
-        ]
-        payload = {
-            "contents": [{"role": "user", "parts": [{"text": SYSTEM_PROMPT + "\n\n" + prompt}]}],
-            "generationConfig": {
-                "temperature": self.config.get("temperature", 0.2),
-                "responseMimeType": "application/json",
-            },
-        }
-        encoded_payload = json.dumps(payload).encode("utf-8")
-
-        for model_name in models_to_try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
-            req = urllib.request.Request(
-                url,
-                data=encoded_payload,
-                headers={
-                    "Content-Type": "application/json",
-                    "x-goog-api-key": self.api_key_gemini,
-                },
-                method="POST",
-            )
-            try:
-                with urllib.request.urlopen(req, timeout=45) as resp:
-                    data = json.loads(resp.read().decode("utf-8"))
-                    text = self._extract_gemini_text(data)
-                    parsed = self._parse_json_response(text)
-                    if parsed is not None:
-                        return parsed
-            except urllib.error.HTTPError as exc:
-                detail = self._read_http_error_detail(exc)
-                print(f"[WARN] Gemini model '{model_name}' HTTP {exc.code}: {detail}")
-            except Exception as exc:
-                print(f"[WARN] Gemini model '{model_name}' failed: {exc}")
-        return None
+    def _safe_temperature(self) -> float:
+        """Return configured sampling temperature clamped to [0.0, 2.0]."""
+        raw = self.config.get("temperature", 0.2) if isinstance(self.config, dict) else 0.2
+        if isinstance(raw, bool) or raw is None:
+            return 0.2
+        try:
+            temp = float(raw)
+        except (TypeError, ValueError):
+            return 0.2
+        if not math.isfinite(temp):
+            return 0.2
+        return max(0.0, min(2.0, temp))
 
     @staticmethod
     def _read_http_error_detail(exc: urllib.error.HTTPError) -> str:
@@ -364,6 +336,63 @@ class AutonomousContributionAgent:
             return str(raw or "")[:300]
         except Exception:
             return ""
+
+    def _post_json(
+        self,
+        url: str,
+        payload: Dict[str, Any],
+        headers: Dict[str, str],
+        provider_label: str,
+    ) -> Optional[Dict[str, Any]]:
+        """Send a JSON POST request and parse the response object, logging failures."""
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                return data if isinstance(data, dict) else None
+        except urllib.error.HTTPError as exc:
+            detail = self._read_http_error_detail(exc)
+            print(f"[WARN] {provider_label} HTTP {exc.code}: {detail}")
+            return None
+        except Exception as exc:
+            print(f"[WARN] {provider_label} failed: {exc}")
+            return None
+
+    def call_gemini_api(self, prompt: str) -> Optional[Dict[str, Any]]:
+        """Call Gemini REST API with configured model and fallbacks."""
+        if not self.api_key_gemini:
+            return None
+
+        models_to_try = [self.model] + [
+            m for m in self.config.get("fallback_models", ["gemini-2.0-flash", "gemini-1.5-flash"]) if m != self.model
+        ]
+        payload = {
+            "contents": [{"role": "user", "parts": [{"text": SYSTEM_PROMPT + "\n\n" + prompt}]}],
+            "generationConfig": {
+                "temperature": self._safe_temperature(),
+                "responseMimeType": "application/json",
+            },
+        }
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": self.api_key_gemini,
+        }
+
+        for model_name in models_to_try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+            data = self._post_json(url, payload, headers, f"Gemini model '{model_name}'")
+            if data is None:
+                continue
+            text = self._extract_gemini_text(data)
+            parsed = self._parse_json_response(text)
+            if parsed is not None:
+                return parsed
+        return None
 
     def call_openai_api(self, prompt: str) -> Optional[Dict[str, Any]]:
         """Call OpenAI Chat Completions API as a secondary provider."""
@@ -377,30 +406,22 @@ class AutonomousContributionAgent:
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": prompt},
             ],
-            "temperature": self.config.get("temperature", 0.2),
+            "temperature": self._safe_temperature(),
             "response_format": {"type": "json_object"},
         }
-        req = urllib.request.Request(
+        data = self._post_json(
             "https://api.openai.com/v1/chat/completions",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
+            payload,
+            {
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {self.api_key_openai}",
             },
-            method="POST",
+            "OpenAI API",
         )
-        try:
-            with urllib.request.urlopen(req, timeout=45) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                text = self._extract_openai_text(data)
-                return self._parse_json_response(text)
-        except urllib.error.HTTPError as exc:
-            detail = self._read_http_error_detail(exc)
-            print(f"[WARN] OpenAI API HTTP {exc.code}: {detail}")
+        if data is None:
             return None
-        except Exception as exc:
-            print(f"[WARN] OpenAI API call failed: {exc}")
-            return None
+        text = self._extract_openai_text(data)
+        return self._parse_json_response(text)
 
     def call_ai_provider(self, prompt: str) -> Optional[Dict[str, Any]]:
         """Invoke available cloud AI provider (Gemini first, then OpenAI)."""

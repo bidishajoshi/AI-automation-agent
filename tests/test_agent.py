@@ -2,9 +2,12 @@
 Unit Tests for Autonomous Contribution Agent Safeguards & Helpers
 """
 
+import io
+import json
 import sys
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest.mock import patch
 
@@ -264,6 +267,60 @@ class TestAutonomousAgent(unittest.TestCase):
         self.assertTrue(passed)
         called_cmd = mock_run.call_args[0][0]
         self.assertEqual(called_cmd[0], sys.executable)
+
+    def test_safe_temperature_clamping_and_post_json_helper(self):
+        tmp_agent = AutonomousContributionAgent(dry_run=True)
+        for bad_val in (None, True, "fast", float("nan"), float("inf")):
+            tmp_agent.config = {"temperature": bad_val}
+            self.assertEqual(tmp_agent._safe_temperature(), 0.2)
+        tmp_agent.config = {"temperature": -1.5}
+        self.assertEqual(tmp_agent._safe_temperature(), 0.0)
+        tmp_agent.config = {"temperature": 5.0}
+        self.assertEqual(tmp_agent._safe_temperature(), 2.0)
+        tmp_agent.config = {"temperature": 0.65}
+        self.assertEqual(tmp_agent._safe_temperature(), 0.65)
+
+        captured = {}
+
+        class FakeResponse:
+            def __init__(self, body: bytes):
+                self._body = body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def read(self) -> bytes:
+                return self._body
+
+        def fake_urlopen(req, timeout=45):
+            captured["payload"] = json.loads(req.data.decode("utf-8"))
+            captured["auth"] = req.get_header("Authorization")
+            return FakeResponse(
+                json.dumps({"choices": [{"message": {"content": '{"has_improvement": false}'}}]}).encode("utf-8")
+            )
+
+        tmp_agent.api_key_openai = "sk-test"
+        tmp_agent.config = {"temperature": 3.0, "openai_model": "gpt-4o-mini"}
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            result = tmp_agent.call_openai_api("check code")
+        self.assertEqual(result, {"has_improvement": False})
+        self.assertEqual(captured["payload"]["temperature"], 2.0)
+        self.assertEqual(captured["auth"], "Bearer sk-test")
+
+        http_err = urllib.error.HTTPError(
+            "https://api.openai.com/v1/chat/completions", 429, "Rate limit", {}, io.BytesIO(b"quota exceeded")
+        )
+        try:
+            with patch("urllib.request.urlopen", side_effect=http_err):
+                self.assertIsNone(tmp_agent._post_json("https://example.invalid", {}, {}, "Test"))
+        finally:
+            http_err.close()
+
+        with patch("urllib.request.urlopen", return_value=FakeResponse(b"[1, 2, 3]")):
+            self.assertIsNone(tmp_agent._post_json("https://example.invalid", {}, {}, "Test"))
 
 
 if __name__ == "__main__":
