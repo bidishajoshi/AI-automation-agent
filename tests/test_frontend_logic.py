@@ -225,7 +225,9 @@ const makeEl = () => ({{
   dataset: {{}},
   attributes: {{}},
   textContent: '',
-  innerHTML: '',
+  _innerHTML: '',
+  get innerHTML() {{ return this._innerHTML; }},
+  set innerHTML(v) {{ this._innerHTML = String(v); if (v === '') this.children = []; }},
   className: '',
   appendChild(child) {{ this.children.push(child); }},
   setAttribute(k, v) {{ this.attributes[k] = String(v); }},
@@ -281,6 +283,8 @@ assert.ok(historyBody.children[0].innerHTML.includes('status-passed'));
 assert.ok(historyBody.children[1].innerHTML.includes('status-failed'));
 assert.ok(historyBody.children[1].innerHTML.includes('<code>1234567</code>'));
 assert.ok(historyBody.children[1].innerHTML.includes('muted-cell'));
+analytics.renderHistory([], 'No matching <items>');
+assert.ok(historyBody.children[0].innerHTML.includes('No matching &lt;items&gt;'));
 console.log('COMPONENTS_RUNTIME_OK');
 """
         res = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True)
@@ -295,6 +299,8 @@ console.log('COMPONENTS_RUNTIME_OK');
         self.assertIn("t.targetFile", app_content)
         self.assertIn("_closeSidebar", app_content)
         self.assertIn("_setActiveNavLink", app_content)
+        self.assertIn("_syncViewFromHash", app_content)
+        self.assertIn("hashchange", app_content)
         self.assertIn("e.key === 'Tab' && isModalOpen", app_content)
 
         node_bin = shutil.which("node")

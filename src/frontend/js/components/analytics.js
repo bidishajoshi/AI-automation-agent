@@ -10,14 +10,15 @@ export class Analytics {
     this.historyTableBody = document.getElementById('historyTableBody');
   }
 
-  renderHistory(historyEntries) {
+  renderHistory(historyEntries, emptyMessage = 'No commit history recorded yet.') {
     if (!this.historyTableBody) return;
     this.historyTableBody.innerHTML = '';
 
     const entries = Array.isArray(historyEntries) ? historyEntries : [];
     if (entries.length === 0) {
       const row = document.createElement('tr');
-      row.innerHTML = '<td colspan="6" style="text-align:center; color: var(--text-muted); padding: 2rem;">No commit history recorded yet.</td>';
+      const safeMsg = escapeHTML(emptyMessage || 'No commit history recorded yet.');
+      row.innerHTML = `<td colspan="6" style="text-align:center; color: var(--text-muted); padding: 2rem;">${safeMsg}</td>`;
       this.historyTableBody.appendChild(row);
       return;
     }

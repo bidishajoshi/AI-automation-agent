@@ -29,12 +29,19 @@ class App {
     this.setupFilters();
     this.setupKeyboardShortcuts();
     this.taskBoard.bindInteractions(() => this.refreshData());
-    const initialHash = typeof window !== 'undefined' && window.location ? window.location.hash.replace(/^#/, '') : '';
-    if (['dashboard', 'tasks', 'analytics', 'history'].includes(initialHash)) {
-      this._setActiveNavLink(initialHash);
-      this.switchView(initialHash);
+    this._syncViewFromHash();
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('hashchange', () => this._syncViewFromHash());
     }
     await this.refreshData();
+  }
+
+  _syncViewFromHash() {
+    const hashView = typeof window !== 'undefined' && window.location ? window.location.hash.replace(/^#/, '') : '';
+    if (['dashboard', 'tasks', 'analytics', 'history'].includes(hashView)) {
+      this._setActiveNavLink(hashView);
+      this.switchView(hashView);
+    }
   }
 
   _closeSidebar(restoreFocus = false) {
@@ -160,6 +167,7 @@ class App {
 
     const openModal = () => {
       if (modal) {
+        this._closeSidebar(false);
         clearErrors();
         modal.classList.add('open');
         modal.setAttribute('aria-hidden', 'false');
@@ -268,7 +276,10 @@ class App {
             const hash = typeof entry.commitHash === 'string' ? entry.commitHash.toLowerCase() : '';
             return desc.includes(query) || cat.includes(query) || filePath.includes(query) || hash.includes(query);
           });
-      this.analytics.renderHistory(filteredHistory);
+      this.analytics.renderHistory(
+        filteredHistory,
+        query ? 'No matching commit history entries.' : undefined
+      );
     }
   }
 
