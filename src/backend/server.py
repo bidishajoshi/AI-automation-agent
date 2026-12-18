@@ -81,7 +81,17 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
             status, data = get_system_metrics()
             self._send_json(status, data, send_body=send_body)
         elif parsed.path == "/api/history":
-            status, data = get_commit_history()
+            query_params = parse_qs(parsed.query)
+            raw_limit = query_params.get("limit", [None])[0]
+            limit = None
+            if isinstance(raw_limit, str) and raw_limit.strip():
+                try:
+                    parsed_limit = int(raw_limit.strip())
+                    if parsed_limit > 0:
+                        limit = parsed_limit
+                except ValueError:
+                    limit = None
+            status, data = get_commit_history(limit=limit)
             self._send_json(status, data, send_body=send_body)
         elif parsed.path == "/api/health":
             self._send_json(200, {"status": "healthy", "service": "DevPulse Backend"}, send_body=send_body)

@@ -153,6 +153,7 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
 def update_task_status(task_id: str, payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
     if not isinstance(task_id, str) or not task_id.strip():
         return 400, {"error": "Invalid task identifier"}
+    clean_id = task_id.strip()
     if not isinstance(payload, dict):
         return 400, {"error": "Task update payload must be a JSON object"}
 
@@ -163,19 +164,20 @@ def update_task_status(task_id: str, payload: Dict[str, Any]) -> Tuple[int, Dict
 
     with _STORE_LOCK:
         for task in _TASKS_STORE:
-            if task.id == task_id:
+            if task.id == clean_id:
                 task.status = new_status
                 task.updated_at = datetime.now(timezone.utc).isoformat()
                 return 200, task.to_dict()
 
-    return 404, {"error": f"Task '{task_id}' not found"}
+    return 404, {"error": f"Task '{clean_id}' not found"}
 
 
 def get_system_metrics() -> Tuple[int, Dict[str, Any]]:
     return 200, _METRICS_STORE.to_dict()
 
 
-def get_commit_history() -> Tuple[int, List[Dict[str, Any]]]:
+def get_commit_history(limit: Optional[int] = None) -> Tuple[int, List[Dict[str, Any]]]:
+    safe_limit = limit if isinstance(limit, int) and not isinstance(limit, bool) and limit > 0 else None
     memory_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".github", "agent_memory.json"))
     if os.path.exists(memory_path):
         try:
@@ -194,10 +196,10 @@ def get_commit_history() -> Tuple[int, List[Dict[str, Any]]]:
                         for t in reversed(tasks)
                         if isinstance(t, dict)
                     ]
-                    return 200, formatted
+                    return 200, (formatted[:safe_limit] if safe_limit else formatted)
         except Exception:
             pass
-    return 200, [
+    fallback = [
         {
             "timestamp": "2026-11-20 16:20 UTC",
             "category": "RESPONSIVE_CSS",
@@ -206,3 +208,4 @@ def get_commit_history() -> Tuple[int, List[Dict[str, Any]]]:
             "commitHash": "cb47af1"
         }
     ]
+    return 200, (fallback[:safe_limit] if safe_limit else fallback)

@@ -220,6 +220,10 @@ class TestBackendApi(unittest.TestCase):
                 self.assertEqual(head_resp.headers.get("X-Content-Type-Options"), "nosniff")
                 self.assertEqual(head_resp.read(), b"")
 
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/history?limit=2", timeout=5) as hist_limited:
+                self.assertEqual(hist_limited.status, 200)
+                self.assertEqual(len(json.loads(hist_limited.read().decode())), 2)
+
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tasks?status=DONE&priority=HIGH", timeout=5) as filtered_resp:
                 self.assertEqual(filtered_resp.status, 200)
                 filtered_items = json.loads(filtered_resp.read().decode())
@@ -309,6 +313,16 @@ class TestBackendApi(unittest.TestCase):
             self.assertTrue(all(code == 200 for code, _ in results))
         finally:
             update_task_status("task-104", {"status": "TODO"})
+
+    def test_history_limit_and_padded_update_id(self):
+        status_lim, limited = get_commit_history(limit=3)
+        self.assertEqual(status_lim, 200)
+        self.assertEqual(len(limited), 3)
+
+        status_pad, updated = update_task_status(" task-104 ", {"status": "IN_PROGRESS"})
+        self.assertEqual(status_pad, 200)
+        self.assertEqual(updated["status"], "IN_PROGRESS")
+        update_task_status("task-104", {"status": "TODO"})
 
 
 if __name__ == "__main__":
