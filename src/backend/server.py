@@ -64,11 +64,17 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
             query_params = parse_qs(parsed.query)
             raw_status = query_params.get("status", [None])[0]
             raw_priority = query_params.get("priority", [None])[0]
+            raw_query = query_params.get("q", [None])[0]
             status_filter = raw_status.strip().upper() if isinstance(raw_status, str) and raw_status.strip() else None
             priority_filter = (
                 raw_priority.strip().upper() if isinstance(raw_priority, str) and raw_priority.strip() else None
             )
-            status, data = get_all_tasks(status_filter=status_filter, priority_filter=priority_filter)
+            search_query = raw_query.strip() if isinstance(raw_query, str) and raw_query.strip() else None
+            status, data = get_all_tasks(
+                status_filter=status_filter,
+                priority_filter=priority_filter,
+                search_query=search_query,
+            )
             self._send_json(status, data, send_body=send_body)
         elif parsed.path.startswith("/api/tasks/"):
             task_id = self._extract_task_id(parsed.path)

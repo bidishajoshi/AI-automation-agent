@@ -230,6 +230,12 @@ class TestBackendApi(unittest.TestCase):
                 self.assertGreaterEqual(len(filtered_items), 1)
                 self.assertTrue(all(t["status"] == "DONE" and t["priority"] == "HIGH" for t in filtered_items))
 
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tasks?q=responsive", timeout=5) as query_resp:
+                self.assertEqual(query_resp.status, 200)
+                queried_items = json.loads(query_resp.read().decode())
+                self.assertGreaterEqual(len(queried_items), 1)
+                self.assertTrue(any("responsive" in t["title"].lower() for t in queried_items))
+
             with socket.create_connection(("127.0.0.1", port), timeout=5) as sock:
                 sock.sendall(
                     b"POST /api/tasks HTTP/1.1\r\nHost: localhost\r\nContent-Length: 100\r\nConnection: close\r\n\r\n{\"title\":1}"
@@ -323,6 +329,41 @@ class TestBackendApi(unittest.TestCase):
         self.assertEqual(status_pad, 200)
         self.assertEqual(updated["status"], "IN_PROGRESS")
         update_task_status("task-104", {"status": "TODO"})
+
+    def test_task_search_query_and_invalid_model_coercion(self):
+        coerced_task = TaskModel(
+            id=None,
+            title=None,
+            category="   ",
+            priority=" ",
+            status=" ",
+            target_file=123,
+        )
+        self.assertEqual(coerced_task.id, "")
+        self.assertEqual(coerced_task.title, "")
+        self.assertEqual(coerced_task.category, "GENERAL")
+        self.assertEqual(coerced_task.priority, "MEDIUM")
+        self.assertEqual(coerced_task.status, "TODO")
+        self.assertIsNone(coerced_task.target_file)
+
+        safe_metrics = SystemMetrics(
+            health=None,
+            commits="bad",
+            target=True,
+            a11y_score=float("nan"),
+            latency_ms="42.9",
+        ).to_dict()
+        self.assertEqual(safe_metrics["health"], 100)
+        self.assertEqual(safe_metrics["commits"], 4)
+        self.assertEqual(safe_metrics["target"], 4)
+        self.assertEqual(safe_metrics["a11yScore"], 98)
+        self.assertEqual(safe_metrics["latencyMs"], 42)
+
+        status_q, matched = get_all_tasks(search_query="taskBoard.js")
+        self.assertEqual(status_q, 200)
+        self.assertTrue(any(t["id"] == "task-104" for t in matched))
+        _, ws_query = get_all_tasks(search_query="   ")
+        self.assertEqual(len(ws_query), len(get_all_tasks()[1]))
 
 
 if __name__ == "__main__":

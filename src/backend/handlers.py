@@ -78,15 +78,25 @@ def _next_task_id() -> str:
 def get_all_tasks(
     status_filter: Optional[str] = None,
     priority_filter: Optional[str] = None,
+    search_query: Optional[str] = None,
 ) -> Tuple[int, List[Dict[str, Any]]]:
     norm_status = status_filter.strip().upper() if isinstance(status_filter, str) else ""
     norm_priority = priority_filter.strip().upper() if isinstance(priority_filter, str) else ""
+    norm_query = search_query.strip().lower() if isinstance(search_query, str) else ""
     with _STORE_LOCK:
         tasks = _TASKS_STORE
         if norm_status:
             tasks = [t for t in tasks if t.status == norm_status]
         if norm_priority:
             tasks = [t for t in tasks if t.priority == norm_priority]
+        if norm_query:
+            tasks = [
+                t for t in tasks
+                if norm_query in t.title.lower()
+                or norm_query in t.category.lower()
+                or norm_query in t.priority.lower()
+                or (t.target_file and norm_query in t.target_file.lower())
+            ]
         return 200, [t.to_dict() for t in tasks]
 
 
@@ -173,7 +183,8 @@ def update_task_status(task_id: str, payload: Dict[str, Any]) -> Tuple[int, Dict
 
 
 def get_system_metrics() -> Tuple[int, Dict[str, Any]]:
-    return 200, _METRICS_STORE.to_dict()
+    with _STORE_LOCK:
+        return 200, _METRICS_STORE.to_dict()
 
 
 def get_commit_history(limit: Optional[int] = None) -> Tuple[int, List[Dict[str, Any]]]:
