@@ -24,6 +24,7 @@ export const formatCategory = (category) => {
     ACCESSIBILITY: { label: 'Accessibility', class: 'cat-a11y' },
     ERROR_HANDLING: { label: 'Error Handling', class: 'cat-error' },
     UI_POLISH: { label: 'UI Polish', class: 'cat-polish' },
+    UI_IMPROVEMENT: { label: 'UI Improvement', class: 'cat-polish' },
     OPTIMIZATION: { label: 'Optimization', class: 'cat-opt' },
     BUG_FIX: { label: 'Bug Fix', class: 'cat-error' },
     TEST_EXPANSION: { label: 'Test Expansion', class: 'cat-a11y' }

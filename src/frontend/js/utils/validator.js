@@ -8,7 +8,7 @@ export const sanitizeInput = (text) => {
 };
 
 export const validateTaskInput = (data) => {
-  if (!data || typeof data !== 'object') {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
     return {
       isValid: false,
       errors: { form: 'Input payload must be a non-null object' }
@@ -54,6 +54,7 @@ export const validateTaskInput = (data) => {
       } else if (
         trimmed.includes('..') ||
         /^[\\/]/.test(trimmed) ||
+        /[\\/]$/.test(trimmed) ||
         /[\u0000-\u001F\u007F<>:"|?*]/.test(trimmed)
       ) {
         errors.targetFile = 'Target file path contains invalid characters or traversal sequence';

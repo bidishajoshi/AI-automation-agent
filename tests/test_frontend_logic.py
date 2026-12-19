@@ -79,7 +79,7 @@ class TestFrontendLogic(unittest.TestCase):
 import assert from 'node:assert/strict';
 import {{ validateTaskInput, sanitizeInput }} from '{val_uri}';
 import {{ formatDate, formatRelativeTime, truncate, formatCategory }} from '{fmt_uri}';
-import {{ escapeHTML, createElementWithAttributes }} from '{dom_uri}';
+import {{ escapeHTML, createElementWithAttributes, showToast }} from '{dom_uri}';
 
 assert.equal(sanitizeInput('  <b>hi</b>  '), 'bhi/b');
 assert.equal(sanitizeInput('clean\\u0000\\u0007text'), 'cleantext');
@@ -94,11 +94,13 @@ const ok = validateTaskInput({{
 assert.equal(ok.isValid, true);
 
 assert.equal(validateTaskInput(null).isValid, false);
+assert.equal(validateTaskInput([]).isValid, false);
 assert.equal(validateTaskInput({{ title: 'abc', category: 'ACCESSIBILITY', priority: 'HIGH' }}).isValid, false);
 assert.equal(validateTaskInput({{ title: 'a\\u0000b\\u0007c', category: 'ACCESSIBILITY', priority: 'HIGH' }}).isValid, false);
 assert.equal(validateTaskInput({{ title: 'a'.repeat(201), category: 'ACCESSIBILITY', priority: 'HIGH' }}).isValid, false);
 assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: '/etc/passwd' }}).isValid, false);
 assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: '../secret.env' }}).isValid, false);
+assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: 'src/frontend/' }}).isValid, false);
 assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: 'src/bad\\u0000file.js' }}).isValid, false);
 
 assert.notEqual(formatDate('not-a-date'), 'Invalid Date');
@@ -109,6 +111,7 @@ assert.equal(truncate('abcdef', Number.NaN), 'abcdef');
 assert.equal(truncate(12345, 3), '123...');
 assert.equal(truncate(null, 5), '');
 assert.equal(formatCategory(' accessibility ').label, 'Accessibility');
+assert.equal(formatCategory('UI_IMPROVEMENT').label, 'UI Improvement');
 assert.equal(formatCategory('test_expansion').label, 'Test Expansion');
 assert.equal(formatCategory({{}}).label, 'General');
 
@@ -123,6 +126,21 @@ assert.equal(safeEl.className, 'badge');
 assert.equal(safeEl.attrs['data-id'], '42');
 assert.equal(safeEl.attrs.onclick, undefined);
 assert.equal(safeEl.attrs.innerHTML, undefined);
+
+const toastContainer = {{ children: [], appendChild(c) {{ this.children.push(c); }} }};
+let clickDismiss = null;
+globalThis.document.querySelector = (sel) => (sel === '#toastContainer' ? toastContainer : null);
+globalThis.document.createElement = () => ({{
+  style: {{}},
+  attrs: {{}},
+  setAttribute(k, v) {{ this.attrs[k] = v; }},
+  addEventListener(ev, fn) {{ if (ev === 'click') clickDismiss = fn; }}
+}});
+showToast('Saved safely', 'success', 20);
+assert.equal(toastContainer.children.length, 1);
+assert.equal(toastContainer.children[0].className, 'toast toast-success');
+if (clickDismiss) clickDismiss();
+await new Promise(r => setTimeout(r, 270));
 console.log('JS_RUNTIME_OK');
 """
         res = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True)

@@ -53,7 +53,9 @@ export const showToast = (message, type = 'success', duration = 3000) => {
     if (autoTimer) clearTimeout(autoTimer);
     toast.style.opacity = '0';
     toast.style.transform = 'translateY(10px)';
-    setTimeout(() => toast.remove(), 250);
+    setTimeout(() => {
+      if (typeof toast.remove === 'function') toast.remove();
+    }, 250);
   };
 
   on(toast, 'click', dismissToast);
