@@ -24,6 +24,10 @@
     pointer-events: auto;
   }
 
+  .nav-link {
+    min-height: 44px;
+  }
+
   .sidebar-backdrop {
     display: none;
     position: fixed;
@@ -104,6 +108,10 @@
     touch-action: manipulation;
   }
 
+  .btn-icon {
+    min-width: 44px;
+  }
+
   /* Mobile Table Optimization */
   .table-container {
     border-radius: var(--radius-md);
@@ -160,5 +168,6 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

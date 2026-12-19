@@ -145,6 +145,14 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('min-height: 160px;', self.responsive_css)
         self.assertIn('line-height: 1.3;', comp_css)
 
+    def test_color_scheme_and_mobile_drawer_touch_targets(self):
+        """Ensure color-scheme tokens match themes and tablet/mobile icon & nav links meet 44px targets."""
+        self.assertIn('color-scheme: dark;', self.base_css)
+        self.assertIn('color-scheme: light;', self.base_css)
+        self.assertIn('.nav-link', self.responsive_css)
+        self.assertIn('min-width: 44px;', self.responsive_css)
+        self.assertIn('scroll-behavior: auto !important;', self.responsive_css)
+
 
 if __name__ == "__main__":
     unittest.main()
