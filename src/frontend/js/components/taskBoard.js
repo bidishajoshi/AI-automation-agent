@@ -100,12 +100,13 @@ export class TaskBoard {
       const card = document.createElement('div');
       card.className = 'task-card';
       const taskId = task.id != null ? String(task.id).trim() : '';
+      const safeTitle = typeof task.title === 'string' && task.title.trim() ? task.title.trim() : 'Untitled Task';
       card.dataset.taskId = taskId;
       card.dataset.status = status;
       if (taskId) {
         card.tabIndex = 0;
         card.setAttribute('role', 'button');
-        card.setAttribute('aria-label', `${task.title || 'Task'} (${status}), click or press Enter to advance stage`);
+        card.setAttribute('aria-label', `${safeTitle} (${status}), click or press Enter to advance stage`);
       }
 
       const catInfo = formatCategory(task.category);
@@ -119,7 +120,7 @@ export class TaskBoard {
 
       card.innerHTML = `
         <span class="task-category ${escapeHTML(catInfo.class)}">${escapeHTML(catInfo.label)}</span>
-        <h4 class="task-title">${escapeHTML(task.title)}</h4>
+        <h4 class="task-title">${escapeHTML(safeTitle)}</h4>
         ${targetFileMarkup}
         <div class="task-meta">
           <span>${escapeHTML(priorityLabel)} Priority</span>

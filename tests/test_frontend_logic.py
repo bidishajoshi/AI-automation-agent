@@ -275,11 +275,12 @@ const {{ Analytics }} = await import('{analytics_uri}');
 const board = new TaskBoard({{}});
 board.renderTasks([
   {{ id: 't-1', title: 'Lowercase task', status: 'done', priority: 'high', targetFile: 'src/frontend/css/base.css' }},
-  {{ id: '', title: 'ID-less task', status: 'UNKNOWN', priority: 'HIGH' }}
+  {{ id: '', title: '   ', status: 'UNKNOWN', priority: 'HIGH' }}
 ], 'high');
 assert.equal(bySelector.get('#doneCounter').textContent, 1);
 assert.equal(bySelector.get('#todoCounter').textContent, 1);
 assert.ok(bySelector.get('#doneCards').children[0].innerHTML.includes('src/frontend/css/base.css'));
+assert.ok(bySelector.get('#todoCards').children[0].innerHTML.includes('Untitled Task'));
 assert.equal(bySelector.get('#doneCards').children[0].attributes.role, 'button');
 assert.equal(bySelector.get('#todoCards').children[0].attributes.role, undefined);
 
@@ -288,6 +289,11 @@ dash.updateMetrics({{ health: 140, commits: -3, target: 0, a11yScore: 105, laten
 assert.equal(bySelector.get('#systemHealthVal').textContent, '100%');
 assert.equal(bySelector.get('#dailyCommitVal').textContent, '0 / 4');
 assert.equal(bySelector.get('#a11yScoreVal').textContent, '100%');
+assert.equal(bySelector.get('#uiLatencyVal').textContent, '0ms');
+dash.updateMetrics({{ health: null, commits: '', target: false, a11yScore: 'bad', latencyMs: null }});
+assert.equal(bySelector.get('#systemHealthVal').textContent, '100%');
+assert.equal(bySelector.get('#cardHealth .stat-trend').textContent, 'All Tests Passing');
+assert.equal(bySelector.get('#dailyCommitVal').textContent, '0 / 4');
 assert.equal(bySelector.get('#uiLatencyVal').textContent, '0ms');
 
 const analytics = new Analytics();
@@ -359,6 +365,7 @@ tm.toggleTheme();
 assert.equal(bodyAttrs['data-theme'], 'light');
 assert.equal(btnAttrs['aria-pressed'], 'true');
 assert.equal(metaAttrs['content'], '#f8fafc');
+assert.ok(toggleBtn.innerHTML.includes('aria-hidden="true"'));
 console.log('THEME_MANAGER_OK');
 """
         res = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True)
