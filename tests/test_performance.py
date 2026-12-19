@@ -4,6 +4,8 @@ Performance & File Integrity Unit Tests
 
 import unittest
 import ast
+import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -46,6 +48,36 @@ class TestPerformanceAndIntegrity(unittest.TestCase):
             if file.is_file():
                 size_kb = file.stat().st_size / 1024
                 self.assertLess(size_kb, 500, f"File {file} exceeds 500KB limit ({size_kb:.2f} KB)")
+
+    def test_agent_json_configs_valid(self):
+        """Verify agent configuration and persistent memory files parse cleanly with required keys."""
+        config_data = json.loads((self.root_dir / ".github" / "agent" / "config.json").read_text(encoding="utf-8"))
+        self.assertIsInstance(config_data, dict)
+        self.assertGreater(config_data.get("daily_target_commits", 0), 0)
+        self.assertGreaterEqual(
+            config_data.get("max_daily_commits", 0), config_data.get("daily_target_commits", 0)
+        )
+        self.assertIsInstance(config_data.get("protected_paths"), list)
+        self.assertIsInstance(config_data.get("scannable_extensions"), list)
+
+        memory_data = json.loads((self.root_dir / ".github" / "agent_memory.json").read_text(encoding="utf-8"))
+        self.assertIsInstance(memory_data, dict)
+        self.assertIsInstance(memory_data.get("completed_tasks"), list)
+        self.assertIsInstance(memory_data.get("inspected_files"), dict)
+        self.assertIsInstance(memory_data.get("metrics"), dict)
+        self.assertGreaterEqual(memory_data.get("total_runs", -1), 0)
+        self.assertGreaterEqual(memory_data.get("total_commits_generated", -1), 0)
+
+    def test_frontend_index_asset_references_exist(self):
+        """Verify every local stylesheet and module script linked by index.html exists on disk."""
+        frontend_dir = self.root_dir / "src" / "frontend"
+        html = (frontend_dir / "index.html").read_text(encoding="utf-8")
+        refs = re.findall(r'<(?:link|script)\b[^>]*\b(?:href|src)="([^"]+)"', html, re.IGNORECASE)
+        local_refs = [r for r in refs if not r.startswith(("http://", "https://", "data:", "#"))]
+        self.assertGreaterEqual(len(local_refs), 5)
+        for rel in local_refs:
+            asset_path = (frontend_dir / rel).resolve()
+            self.assertTrue(asset_path.is_file(), f"Missing asset referenced by index.html: {rel}")
 
 
 if __name__ == "__main__":

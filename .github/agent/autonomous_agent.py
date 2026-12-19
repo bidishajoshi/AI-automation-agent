@@ -37,6 +37,7 @@ CATEGORY_METRIC_MAP = {
     "BUG_FIX": "bug_fixes",
     "OPTIMIZATION": "optimizations",
     "UI_POLISH": "ui_improvements",
+    "UI_IMPROVEMENT": "ui_improvements",
     "ERROR_HANDLING": "error_handling",
     "TEST_EXPANSION": "test_expansions",
 }
@@ -226,6 +227,13 @@ class AutonomousContributionAgent:
             and isinstance(msg, str)
             and bool(msg.strip())
         )
+
+    @staticmethod
+    def _normalize_category(category: Any, default: str = "OPTIMIZATION") -> str:
+        """Normalize an AI or task category label to uppercase underscore format."""
+        if not isinstance(category, str) or not category.strip():
+            return default
+        return category.strip().upper().replace(" ", "_")
 
     def scan_project_files(self) -> List[Path]:
         """Scan eligible source files, excluding protected paths, sorted by least-recently-inspected."""
@@ -570,7 +578,7 @@ class AutonomousContributionAgent:
             commit_hash = hash_out.strip()
             print(f"[COMMIT SUCCESS] {commit_hash} - {commit_msg}")
 
-            category = task.get("category", "GENERAL")
+            category = self._normalize_category(task.get("category"), default="GENERAL")
             self.session_commits.append(
                 {
                     "hash": commit_hash,
@@ -743,7 +751,7 @@ class AutonomousContributionAgent:
                         {
                             "id": f"AI_{ai_resp.get('category', 'OPT')}_{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S')}_{len(opportunities)}",
                             "file_path": rel_path,
-                            "category": ai_resp.get("category", "OPTIMIZATION"),
+                            "category": self._normalize_category(ai_resp.get("category"), default="OPTIMIZATION"),
                             "task_summary": ai_resp.get("task_summary"),
                             "commit_message": ai_resp.get("commit_message"),
                             "justification": ai_resp.get("justification"),

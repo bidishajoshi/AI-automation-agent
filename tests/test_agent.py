@@ -14,7 +14,7 @@ from unittest.mock import patch
 AGENT_DIR = Path(__file__).resolve().parent.parent / ".github" / "agent"
 sys.path.insert(0, str(AGENT_DIR))
 
-from autonomous_agent import AutonomousContributionAgent
+from autonomous_agent import AutonomousContributionAgent, CATEGORY_METRIC_MAP
 
 
 class TestAutonomousAgent(unittest.TestCase):
@@ -321,6 +321,14 @@ class TestAutonomousAgent(unittest.TestCase):
 
         with patch("urllib.request.urlopen", return_value=FakeResponse(b"[1, 2, 3]")):
             self.assertIsNone(tmp_agent._post_json("https://example.invalid", {}, {}, "Test"))
+
+    def test_category_normalization_and_metric_mapping(self):
+        self.assertEqual(self.agent._normalize_category(" ui improvement "), "UI_IMPROVEMENT")
+        self.assertEqual(self.agent._normalize_category("  bug_fix  "), "BUG_FIX")
+        self.assertEqual(self.agent._normalize_category(None, default="GENERAL"), "GENERAL")
+        self.assertEqual(self.agent._normalize_category("   ", default="OPTIMIZATION"), "OPTIMIZATION")
+        self.assertEqual(CATEGORY_METRIC_MAP.get("UI_IMPROVEMENT"), "ui_improvements")
+        self.assertEqual(CATEGORY_METRIC_MAP.get("UI_POLISH"), "ui_improvements")
 
 
 if __name__ == "__main__":
