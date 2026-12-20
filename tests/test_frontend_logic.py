@@ -319,11 +319,15 @@ assert.equal(bySelector.get('#uiLatencyVal').textContent, '0ms');
 const analytics = new Analytics();
 analytics.renderHistory([
   {{ timestamp: '2026-12-14', category: 'BUG_FIX', description: 'Test', filePath: 'a.js', commitHash: '   ' }},
-  {{ timestamp: '2026-12-15', category: 'BUG_FIX', description: 'Fail case', filePath: '', status: 'FAILED', commitHash: '123456789' }}
+  {{ timestamp: '2026-12-15', category: 'ui_improvement', description: '   ', filePath: '', status: 'FAILED', commitHash: '123456789' }}
 ]);
 assert.equal(historyBody.children.length, 2);
+assert.ok(historyBody.children[0].innerHTML.includes('badge cat-error'));
+assert.ok(historyBody.children[0].innerHTML.includes('Bug Fix'));
 assert.ok(historyBody.children[0].innerHTML.includes('<code>pending</code>'));
 assert.ok(historyBody.children[0].innerHTML.includes('status-passed'));
+assert.ok(historyBody.children[1].innerHTML.includes('badge cat-polish'));
+assert.ok(historyBody.children[1].innerHTML.includes('UI Improvement'));
 assert.ok(historyBody.children[1].innerHTML.includes('status-failed'));
 assert.ok(historyBody.children[1].innerHTML.includes('<code>1234567</code>'));
 assert.ok(historyBody.children[1].innerHTML.includes('muted-cell'));
@@ -346,6 +350,8 @@ console.log('COMPONENTS_RUNTIME_OK');
         self.assertIn("_syncViewFromHash", app_content)
         self.assertIn("hashchange", app_content)
         self.assertIn("e.key === 'Tab' && isModalOpen", app_content)
+        self.assertIn("on(searchInput, 'search'", app_content)
+        self.assertIn("classList.add('active')", app_content)
 
         node_bin = shutil.which("node")
         if not node_bin:

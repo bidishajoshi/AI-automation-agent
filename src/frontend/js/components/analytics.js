@@ -3,7 +3,7 @@
  */
 
 import { escapeHTML } from '../utils/dom.js';
-import { formatDate } from '../utils/formatters.js';
+import { formatDate, formatCategory } from '../utils/formatters.js';
 
 export class Analytics {
   constructor() {
@@ -11,15 +11,16 @@ export class Analytics {
   }
 
   renderHistory(historyEntries, emptyMessage = 'No commit history recorded yet.') {
-    if (!this.historyTableBody) return;
-    this.historyTableBody.innerHTML = '';
+    const tbody = this.historyTableBody || document.getElementById('historyTableBody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
 
     const entries = Array.isArray(historyEntries) ? historyEntries : [];
     if (entries.length === 0) {
       const row = document.createElement('tr');
       const safeMsg = escapeHTML(emptyMessage || 'No commit history recorded yet.');
       row.innerHTML = `<td colspan="6" style="text-align:center; color: var(--text-muted); padding: 2rem;">${safeMsg}</td>`;
-      this.historyTableBody.appendChild(row);
+      tbody.appendChild(row);
       return;
     }
 
@@ -29,8 +30,9 @@ export class Analytics {
       const rawTimestamp = entry.timestamp || 'N/A';
       const timestamp = escapeHTML(formatDate(rawTimestamp));
       const rawTimestampEscaped = escapeHTML(rawTimestamp);
-      const category = escapeHTML(entry.category || 'GENERAL');
-      const description = escapeHTML(entry.description || '');
+      const catInfo = formatCategory(entry.category);
+      const cleanDesc = typeof entry.description === 'string' ? entry.description.trim() : '';
+      const descCell = cleanDesc ? escapeHTML(cleanDesc) : '<span class="muted-cell">—</span>';
       const cleanFile = typeof entry.filePath === 'string' ? entry.filePath.trim() : '';
       const fileCell = cleanFile ? `<code>${escapeHTML(cleanFile)}</code>` : '<span class="muted-cell">—</span>';
       const rawStatus = typeof entry.status === 'string' && entry.status.trim() ? entry.status.trim().toUpperCase() : 'PASSED';
@@ -40,13 +42,13 @@ export class Analytics {
 
       row.innerHTML = `
         <td title="${rawTimestampEscaped}">${timestamp}</td>
-        <td><span class="badge">${category}</span></td>
-        <td>${description}</td>
+        <td><span class="badge ${escapeHTML(catInfo.class)}">${escapeHTML(catInfo.label)}</span></td>
+        <td>${descCell}</td>
         <td>${fileCell}</td>
         <td><span class="${statusClass}">${escapeHTML(rawStatus)}</span></td>
         <td><code>${commitHash}</code></td>
       `;
-      this.historyTableBody.appendChild(row);
+      tbody.appendChild(row);
     });
   }
 }

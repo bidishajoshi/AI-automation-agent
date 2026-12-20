@@ -120,8 +120,14 @@ class App {
     const mainContent = qs('#mainContent');
 
     if (view === 'dashboard' || view === 'tasks') {
-      if (dashboardSection) dashboardSection.style.display = 'block';
-      if (historySection) historySection.style.display = 'none';
+      if (dashboardSection) {
+        dashboardSection.style.display = 'block';
+        dashboardSection.classList.add('active');
+      }
+      if (historySection) {
+        historySection.style.display = 'none';
+        historySection.classList.remove('active');
+      }
       if (view === 'tasks') {
         const kanban = qs('#kanbanContainer');
         if (kanban && typeof kanban.scrollIntoView === 'function') {
@@ -131,9 +137,13 @@ class App {
         mainContent.scrollTop = 0;
       }
     } else if (view === 'history' || view === 'analytics') {
-      if (dashboardSection) dashboardSection.style.display = 'none';
+      if (dashboardSection) {
+        dashboardSection.style.display = 'none';
+        dashboardSection.classList.remove('active');
+      }
       if (historySection) {
         historySection.style.display = 'block';
+        historySection.classList.add('active');
         const historyHeading = qs('#historySection .section-title');
         if (historyHeading) {
           historyHeading.textContent = view === 'analytics'
@@ -291,6 +301,10 @@ class App {
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(() => this.applyTaskFilters(), 200);
       });
+      on(searchInput, 'search', () => {
+        clearTimeout(debounceTimer);
+        this.applyTaskFilters();
+      });
     }
   }
 
@@ -328,6 +342,10 @@ class App {
             modal.classList.remove('open');
             modal.setAttribute('aria-hidden', 'true');
           }
+        } else if (activeEl && activeEl.id === 'globalSearch' && activeEl.value) {
+          e.preventDefault();
+          activeEl.value = '';
+          this.applyTaskFilters();
         }
         this._closeSidebar(true);
       } else if (e.key === '/' && !isEditable && !isModalOpen) {
