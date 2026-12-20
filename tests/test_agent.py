@@ -330,6 +330,30 @@ class TestAutonomousAgent(unittest.TestCase):
         self.assertEqual(CATEGORY_METRIC_MAP.get("UI_IMPROVEMENT"), "ui_improvements")
         self.assertEqual(CATEGORY_METRIC_MAP.get("UI_POLISH"), "ui_improvements")
 
+    def test_commit_bounds_invariant_and_whitespace_ai_opportunity_rejected(self):
+        zero_bound = AutonomousContributionAgent(target_commits=5, max_commits=0, dry_run=True)
+        self.assertEqual(zero_bound.max_commits, 1)
+        self.assertEqual(zero_bound.target_commits, 1)
+
+        high_bound = AutonomousContributionAgent(target_commits=50, max_commits=20, dry_run=True)
+        self.assertEqual(high_bound.max_commits, 10)
+        self.assertEqual(high_bound.target_commits, 10)
+
+        capped = AutonomousContributionAgent(target_commits=8, max_commits=3, dry_run=True)
+        self.assertEqual(capped.max_commits, 3)
+        self.assertEqual(capped.target_commits, 3)
+
+        self.assertFalse(
+            self.agent._is_valid_ai_opportunity(
+                {
+                    "has_improvement": True,
+                    "original_snippet": "x=1",
+                    "improved_snippet": "x = 1\n",
+                    "commit_message": "style: add spacing",
+                }
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

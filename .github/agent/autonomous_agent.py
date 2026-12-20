@@ -55,8 +55,8 @@ class AutonomousContributionAgent:
     ):
         self.workspace_root = WORKSPACE_ROOT
         self.agent_dir = AGENT_DIR
-        self.target_commits = max(1, min(target_commits, max_commits, 10))
-        self.max_commits = min(max_commits, 10)
+        self.max_commits = max(1, min(int(max_commits), 10))
+        self.target_commits = max(1, min(int(target_commits), self.max_commits))
         self.dry_run = dry_run
         self.model = model
 
@@ -171,7 +171,8 @@ class AutonomousContributionAgent:
                 return True
         return False
 
-    def is_meaningful_change(self, original: str, updated: str) -> bool:
+    @staticmethod
+    def is_meaningful_change(original: str, updated: str) -> bool:
         """Reject empty, identical, or whitespace-only modifications."""
         if not updated or original == updated:
             return False
@@ -210,9 +211,9 @@ class AutonomousContributionAgent:
         combined_output = (out + "\n" + err).strip()
         return (code == 0), combined_output
 
-    @staticmethod
-    def _is_valid_ai_opportunity(ai_resp: Any) -> bool:
-        """Verify an AI improvement payload contains required non-empty replacement fields."""
+    @classmethod
+    def _is_valid_ai_opportunity(cls, ai_resp: Any) -> bool:
+        """Verify an AI improvement payload contains non-empty, non-whitespace replacement fields."""
         if not isinstance(ai_resp, dict) or not ai_resp.get("has_improvement"):
             return False
         orig = ai_resp.get("original_snippet")
@@ -223,7 +224,7 @@ class AutonomousContributionAgent:
             and bool(orig.strip())
             and isinstance(updated, str)
             and bool(updated.strip())
-            and orig != updated
+            and cls.is_meaningful_change(orig, updated)
             and isinstance(msg, str)
             and bool(msg.strip())
         )
