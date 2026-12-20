@@ -41,11 +41,15 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=FRONTEND_DIR, **kwargs)
 
-    def do_OPTIONS(self):
-        self.send_response(204)
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        self.send_response(204)
         self.end_headers()
 
     @staticmethod
@@ -89,6 +93,7 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
         elif parsed.path == "/api/history":
             query_params = parse_qs(parsed.query)
             raw_limit = query_params.get("limit", [None])[0]
+            raw_category = query_params.get("category", [None])[0]
             limit = None
             if isinstance(raw_limit, str) and raw_limit.strip():
                 try:
@@ -97,7 +102,10 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
                         limit = parsed_limit
                 except ValueError:
                     limit = None
-            status, data = get_commit_history(limit=limit)
+            category_filter = (
+                raw_category.strip().upper() if isinstance(raw_category, str) and raw_category.strip() else None
+            )
+            status, data = get_commit_history(limit=limit, category_filter=category_filter)
             self._send_json(status, data, send_body=send_body)
         elif parsed.path == "/api/health":
             self._send_json(200, {"status": "healthy", "service": "DevPulse Backend"}, send_body=send_body)
@@ -172,11 +180,7 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
         payload = json.dumps(data).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
-        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
         if not send_body:
             return

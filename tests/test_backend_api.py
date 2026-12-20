@@ -224,6 +224,19 @@ class TestBackendApi(unittest.TestCase):
                 self.assertEqual(hist_limited.status, 200)
                 self.assertEqual(len(json.loads(hist_limited.read().decode())), 2)
 
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{port}/api/history?category=accessibility&limit=2", timeout=5
+            ) as hist_cat:
+                self.assertEqual(hist_cat.status, 200)
+                cat_items = json.loads(hist_cat.read().decode())
+                self.assertGreaterEqual(len(cat_items), 1)
+                self.assertLessEqual(len(cat_items), 2)
+                self.assertTrue(all(item["category"] == "ACCESSIBILITY" for item in cat_items))
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/index.html", timeout=5) as static_resp:
+                self.assertEqual(static_resp.status, 200)
+                self.assertEqual(static_resp.headers.get("X-Content-Type-Options"), "nosniff")
+
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tasks?status=DONE&priority=HIGH", timeout=5) as filtered_resp:
                 self.assertEqual(filtered_resp.status, 200)
                 filtered_items = json.loads(filtered_resp.read().decode())
@@ -324,6 +337,11 @@ class TestBackendApi(unittest.TestCase):
         status_lim, limited = get_commit_history(limit=3)
         self.assertEqual(status_lim, 200)
         self.assertEqual(len(limited), 3)
+
+        status_cat, filtered_hist = get_commit_history(limit=2, category_filter=" bug_fix ")
+        self.assertEqual(status_cat, 200)
+        self.assertGreaterEqual(len(filtered_hist), 1)
+        self.assertTrue(all(item["category"] == "BUG_FIX" for item in filtered_hist))
 
         status_pad, updated = update_task_status(" task-104 ", {"status": "IN_PROGRESS"})
         self.assertEqual(status_pad, 200)

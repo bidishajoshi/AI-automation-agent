@@ -187,8 +187,13 @@ def get_system_metrics() -> Tuple[int, Dict[str, Any]]:
         return 200, _METRICS_STORE.to_dict()
 
 
-def get_commit_history(limit: Optional[int] = None) -> Tuple[int, List[Dict[str, Any]]]:
+def get_commit_history(
+    limit: Optional[int] = None,
+    category_filter: Optional[str] = None,
+) -> Tuple[int, List[Dict[str, Any]]]:
     safe_limit = limit if isinstance(limit, int) and not isinstance(limit, bool) and limit > 0 else None
+    norm_category = category_filter.strip().upper() if isinstance(category_filter, str) else ""
+    entries: Optional[List[Dict[str, Any]]] = None
     memory_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".github", "agent_memory.json"))
     if os.path.exists(memory_path):
         try:
@@ -196,7 +201,7 @@ def get_commit_history(limit: Optional[int] = None) -> Tuple[int, List[Dict[str,
                 data = json.load(f)
                 tasks = data.get("completed_tasks", []) if isinstance(data, dict) else []
                 if isinstance(tasks, list):
-                    formatted = [
+                    entries = [
                         {
                             "timestamp": t.get("timestamp", "N/A"),
                             "category": t.get("category", "GENERAL"),
@@ -207,16 +212,18 @@ def get_commit_history(limit: Optional[int] = None) -> Tuple[int, List[Dict[str,
                         for t in reversed(tasks)
                         if isinstance(t, dict)
                     ]
-                    return 200, (formatted[:safe_limit] if safe_limit else formatted)
         except Exception:
-            pass
-    fallback = [
-        {
-            "timestamp": "2026-11-20 16:20 UTC",
-            "category": "RESPONSIVE_CSS",
-            "description": "Enforce minimum 44px touch targets for mobile buttons",
-            "filePath": "src/frontend/css/responsive.css",
-            "commitHash": "cb47af1"
-        }
-    ]
-    return 200, (fallback[:safe_limit] if safe_limit else fallback)
+            entries = None
+    if entries is None:
+        entries = [
+            {
+                "timestamp": "2026-11-20 16:20 UTC",
+                "category": "RESPONSIVE_CSS",
+                "description": "Enforce minimum 44px touch targets for mobile buttons",
+                "filePath": "src/frontend/css/responsive.css",
+                "commitHash": "cb47af1"
+            }
+        ]
+    if norm_category:
+        entries = [e for e in entries if str(e.get("category", "")).strip().upper() == norm_category]
+    return 200, (entries[:safe_limit] if safe_limit else entries)
