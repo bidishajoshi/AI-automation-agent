@@ -153,6 +153,13 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('min-width: 44px;', self.responsive_css)
         self.assertIn('scroll-behavior: auto !important;', self.responsive_css)
 
+    def test_badge_category_cascade_and_table_last_row_border(self):
+        """Ensure .badge base styles precede category colors so table category pills render cleanly."""
+        comp_css = (self.root_dir / "src" / "frontend" / "css" / "components.css").read_text(encoding="utf-8")
+        self.assertIn('white-space: nowrap;', comp_css)
+        self.assertLess(comp_css.index('.badge {'), comp_css.index('.cat-responsive {'))
+        self.assertIn('.data-table tbody tr:last-child td', comp_css)
+
 
 if __name__ == "__main__":
     unittest.main()
