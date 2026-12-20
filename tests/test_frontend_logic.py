@@ -218,6 +218,26 @@ globalThis.fetch = async (url) => {{
 const updated = await client.updateTaskStatus('task-104', ' done ');
 assert.equal(updated.status, 'DONE');
 assert.ok(patchUrl.endsWith('/api/tasks/task-104'));
+
+let filteredTasksUrl = '';
+globalThis.fetch = async (url) => {{
+  filteredTasksUrl = url;
+  return new Response(JSON.stringify([{{ id: 't-10', title: 'Filtered' }}]), {{ status: 200 }});
+}};
+const queried = await client.getTasks({{ status: ' done ', priority: 'high', q: 'responsive' }});
+assert.equal(queried.length, 1);
+assert.ok(filteredTasksUrl.includes('status=DONE'));
+assert.ok(filteredTasksUrl.includes('priority=HIGH'));
+assert.ok(filteredTasksUrl.includes('q=responsive'));
+
+globalThis.fetch = async () => {{ throw new Error('offline'); }};
+const offlineHigh = await client.getTasks({{ priority: 'HIGH', q: 'accessibility' }});
+assert.equal(offlineHigh.length, 1);
+assert.equal(offlineHigh[0].id, 'task-2');
+
+globalThis.fetch = async () => new Response(JSON.stringify(['invalid-array']), {{ status: 201 }});
+const fallbackCreated = await client.createTask({{ title: 'Offline fallback create' }});
+assert.equal(fallbackCreated.status, 'TODO');
 console.log('API_CLIENT_OK');
 """
         res = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True)

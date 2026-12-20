@@ -103,16 +103,43 @@ export class ApiClient {
     ];
   }
 
-  async getTasks() {
+  _isPlainObject(value) {
+    return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+  }
+
+  async getTasks(filters = {}) {
+    const cleanFilters = this._isPlainObject(filters) ? filters : {};
+    const status = typeof cleanFilters.status === 'string' ? cleanFilters.status.trim().toUpperCase() : '';
+    const priority = typeof cleanFilters.priority === 'string' ? cleanFilters.priority.trim().toUpperCase() : '';
+    const q = typeof cleanFilters.q === 'string' ? cleanFilters.q.trim() : '';
+
+    const params = new URLSearchParams();
+    if (status && status !== 'ALL') params.set('status', status);
+    if (priority && priority !== 'ALL') params.set('priority', priority);
+    if (q) params.set('q', q);
+    const queryStr = params.toString();
+    const url = queryStr ? `${this.baseUrl}/api/tasks?${queryStr}` : `${this.baseUrl}/api/tasks`;
+
     try {
-      const response = await this.fetchWithRetry(`${this.baseUrl}/api/tasks`, {}, 1, 300);
+      const response = await this.fetchWithRetry(url, {}, 1, 300);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       if (!Array.isArray(data)) throw new Error('Invalid tasks payload');
       return data;
     } catch {
-      // Fallback to local mock tasks when backend is unreachable
-      return [...this.mockTasks];
+      // Fallback to filtered local mock tasks when backend is unreachable
+      const normQ = q.toLowerCase();
+      return this.mockTasks.filter(task => {
+        if (status && status !== 'ALL' && task.status !== status) return false;
+        if (priority && priority !== 'ALL' && task.priority !== priority) return false;
+        if (!normQ) return true;
+        return (
+          (typeof task.title === 'string' && task.title.toLowerCase().includes(normQ)) ||
+          (typeof task.category === 'string' && task.category.toLowerCase().includes(normQ)) ||
+          (typeof task.priority === 'string' && task.priority.toLowerCase().includes(normQ)) ||
+          (typeof task.targetFile === 'string' && task.targetFile.toLowerCase().includes(normQ))
+        );
+      });
     }
   }
 
@@ -142,7 +169,9 @@ export class ApiClient {
       if (!response.ok) {
         await this._throwIfClientError(response);
       }
-      return await response.json();
+      const created = await response.json();
+      if (!this._isPlainObject(created)) throw new Error('Invalid create task payload');
+      return created;
     } catch (err) {
       if (err && err.isValidationError) {
         throw err;
@@ -179,7 +208,9 @@ export class ApiClient {
       if (!response.ok) {
         await this._throwIfClientError(response);
       }
-      return await response.json();
+      const updated = await response.json();
+      if (!this._isPlainObject(updated)) throw new Error('Invalid update task payload');
+      return updated;
     } catch (err) {
       if (err && err.isValidationError) {
         throw err;
@@ -200,7 +231,7 @@ export class ApiClient {
       const response = await this.fetchWithRetry(`${this.baseUrl}/api/metrics`, {}, 1, 300);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
-      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      if (!this._isPlainObject(data)) {
         throw new Error('Invalid metrics payload');
       }
       return data;
