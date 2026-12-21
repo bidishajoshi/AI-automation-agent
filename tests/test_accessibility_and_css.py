@@ -160,6 +160,13 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertLess(comp_css.index('.badge {'), comp_css.index('.cat-responsive {'))
         self.assertIn('.data-table tbody tr:last-child td', comp_css)
 
+    def test_skip_link_and_main_focus_target(self):
+        """Ensure WCAG 2.4.1 skip-to-content link and focusable main landmark exist."""
+        layout_css = (self.root_dir / "src" / "frontend" / "css" / "layout.css").read_text(encoding="utf-8")
+        self.assertIn('href="#mainContent" class="skip-link"', self.html_content)
+        self.assertIn('id="mainContent" role="main" tabindex="-1"', self.html_content)
+        self.assertIn('.skip-link:focus', layout_css)
+
 
 if __name__ == "__main__":
     unittest.main()
