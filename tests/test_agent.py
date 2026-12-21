@@ -15,6 +15,7 @@ AGENT_DIR = Path(__file__).resolve().parent.parent / ".github" / "agent"
 sys.path.insert(0, str(AGENT_DIR))
 
 from autonomous_agent import AutonomousContributionAgent, CATEGORY_METRIC_MAP
+from heuristics import HeuristicEngine
 
 
 class TestAutonomousAgent(unittest.TestCase):
@@ -385,6 +386,17 @@ class TestAutonomousAgent(unittest.TestCase):
                 tmp_agent._gemini_models_to_try(),
                 ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"],
             )
+
+    def test_heuristic_engine_handles_invalid_utf8_and_missing_files(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            engine = HeuristicEngine(Path(tmpdir))
+            self.assertEqual(engine.find_opportunities([]), [])
+
+            resp_path = Path(tmpdir) / "src" / "frontend" / "css" / "responsive.css"
+            resp_path.parent.mkdir(parents=True, exist_ok=True)
+            resp_path.write_bytes(b"body { color: #fff; }\n/* \xff\xfe */\n")
+            opportunities = engine.find_opportunities([])
+            self.assertEqual([op["id"] for op in opportunities], ["HEURISTIC_RESPONSIVE_TOUCH_TARGETS"])
 
 
 if __name__ == "__main__":

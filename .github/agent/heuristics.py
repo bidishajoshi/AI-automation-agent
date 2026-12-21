@@ -20,14 +20,21 @@ class HeuristicEngine:
     def __init__(self, workspace_root: Path):
         self.workspace_root = workspace_root
 
+    @staticmethod
+    def _read_text_safe(path: Path) -> str:
+        """Read UTF-8 text safely without crashing on missing files or invalid bytes."""
+        if not path.is_file():
+            return ""
+        return path.read_text(encoding="utf-8", errors="replace")
+
     def find_opportunities(self, completed_task_ids: List[str]) -> List[Dict[str, Any]]:
         opportunities = []
 
         # 1. Responsive CSS: Mobile touch targets and overflow protection
         resp_css_path = self.workspace_root / "src" / "frontend" / "css" / "responsive.css"
-        if resp_css_path.exists() and "HEURISTIC_RESPONSIVE_TOUCH_TARGETS" not in completed_task_ids:
-            content = resp_css_path.read_text(encoding="utf-8")
-            if "min-height: 44px" not in content:
+        if "HEURISTIC_RESPONSIVE_TOUCH_TARGETS" not in completed_task_ids:
+            content = self._read_text_safe(resp_css_path)
+            if content and "min-height: 44px" not in content:
                 opportunities.append({
                     "id": "HEURISTIC_RESPONSIVE_TOUCH_TARGETS",
                     "file_path": "src/frontend/css/responsive.css",
@@ -40,9 +47,9 @@ class HeuristicEngine:
 
         # 2. Accessibility: aria-expanded on sidebarToggle and live status announcements
         index_html_path = self.workspace_root / "src" / "frontend" / "index.html"
-        if index_html_path.exists() and "HEURISTIC_A11Y_EXPANDED_STATE" not in completed_task_ids:
-            content = index_html_path.read_text(encoding="utf-8")
-            if 'aria-expanded="false"' not in content:
+        if "HEURISTIC_A11Y_EXPANDED_STATE" not in completed_task_ids:
+            content = self._read_text_safe(index_html_path)
+            if content and 'aria-expanded="false"' not in content:
                 opportunities.append({
                     "id": "HEURISTIC_A11Y_EXPANDED_STATE",
                     "file_path": "src/frontend/index.html",
@@ -55,9 +62,9 @@ class HeuristicEngine:
 
         # 3. Error Handling: Safe DOM element creation and null guards
         dom_js_path = self.workspace_root / "src" / "frontend" / "js" / "utils" / "dom.js"
-        if dom_js_path.exists() and "HEURISTIC_DOM_NULL_GUARDS" not in completed_task_ids:
-            content = dom_js_path.read_text(encoding="utf-8")
-            if "createElementWithAttributes" not in content:
+        if "HEURISTIC_DOM_NULL_GUARDS" not in completed_task_ids:
+            content = self._read_text_safe(dom_js_path)
+            if content and "createElementWithAttributes" not in content:
                 opportunities.append({
                     "id": "HEURISTIC_DOM_NULL_GUARDS",
                     "file_path": "src/frontend/js/utils/dom.js",
@@ -70,9 +77,9 @@ class HeuristicEngine:
 
         # 4. Error Handling: API exponential backoff retry utility
         api_js_path = self.workspace_root / "src" / "frontend" / "js" / "api.js"
-        if api_js_path.exists() and "HEURISTIC_API_RETRY_BACKOFF" not in completed_task_ids:
-            content = api_js_path.read_text(encoding="utf-8")
-            if "fetchWithRetry" not in content:
+        if "HEURISTIC_API_RETRY_BACKOFF" not in completed_task_ids:
+            content = self._read_text_safe(api_js_path)
+            if content and "fetchWithRetry" not in content:
                 opportunities.append({
                     "id": "HEURISTIC_API_RETRY_BACKOFF",
                     "file_path": "src/frontend/js/api.js",
@@ -85,9 +92,9 @@ class HeuristicEngine:
 
         # 5. UI Polish: Skeleton loader shimmer animation
         comp_css_path = self.workspace_root / "src" / "frontend" / "css" / "components.css"
-        if comp_css_path.exists() and "HEURISTIC_SKELETON_SHIMMER" not in completed_task_ids:
-            content = comp_css_path.read_text(encoding="utf-8")
-            if "skeleton-shimmer" not in content:
+        if "HEURISTIC_SKELETON_SHIMMER" not in completed_task_ids:
+            content = self._read_text_safe(comp_css_path)
+            if content and "skeleton-shimmer" not in content:
                 opportunities.append({
                     "id": "HEURISTIC_SKELETON_SHIMMER",
                     "file_path": "src/frontend/css/components.css",
@@ -100,9 +107,9 @@ class HeuristicEngine:
 
         # 6. Backend: Status filtering support in get_all_tasks
         handlers_path = self.workspace_root / "src" / "backend" / "handlers.py"
-        if handlers_path.exists() and "HEURISTIC_BACKEND_STATUS_FILTER" not in completed_task_ids:
-            content = handlers_path.read_text(encoding="utf-8")
-            if "status_filter: Optional[str] = None" not in content:
+        if "HEURISTIC_BACKEND_STATUS_FILTER" not in completed_task_ids:
+            content = self._read_text_safe(handlers_path)
+            if content and "status_filter: Optional[str] = None" not in content:
                 opportunities.append({
                     "id": "HEURISTIC_BACKEND_STATUS_FILTER",
                     "file_path": "src/backend/handlers.py",
@@ -115,9 +122,9 @@ class HeuristicEngine:
 
         # 7. Frontend: Add keyboard shortcut handling (Esc to close modal, / to focus search)
         app_js_path = self.workspace_root / "src" / "frontend" / "js" / "app.js"
-        if app_js_path.exists() and "HEURISTIC_KEYBOARD_SHORTCUTS" not in completed_task_ids:
-            content = app_js_path.read_text(encoding="utf-8")
-            if "setupKeyboardShortcuts" not in content:
+        if "HEURISTIC_KEYBOARD_SHORTCUTS" not in completed_task_ids:
+            content = self._read_text_safe(app_js_path)
+            if content and "setupKeyboardShortcuts" not in content:
                 opportunities.append({
                     "id": "HEURISTIC_KEYBOARD_SHORTCUTS",
                     "file_path": "src/frontend/js/app.js",
@@ -130,9 +137,9 @@ class HeuristicEngine:
 
         # 8. Frontend Formatters: Add formatRelativeTime helper
         fmt_js_path = self.workspace_root / "src" / "frontend" / "js" / "utils" / "formatters.js"
-        if fmt_js_path.exists() and "HEURISTIC_FORMAT_RELATIVE_TIME" not in completed_task_ids:
-            content = fmt_js_path.read_text(encoding="utf-8")
-            if "formatRelativeTime" not in content:
+        if "HEURISTIC_FORMAT_RELATIVE_TIME" not in completed_task_ids:
+            content = self._read_text_safe(fmt_js_path)
+            if content and "formatRelativeTime" not in content:
                 opportunities.append({
                     "id": "HEURISTIC_FORMAT_RELATIVE_TIME",
                     "file_path": "src/frontend/js/utils/formatters.js",
@@ -145,9 +152,9 @@ class HeuristicEngine:
 
         # 9. Test Suite: Add unit test verifying formatRelativeTime
         test_fmt_path = self.workspace_root / "tests" / "test_frontend_logic.py"
-        if test_fmt_path.exists() and "HEURISTIC_TEST_FORMATTERS" not in completed_task_ids:
-            content = test_fmt_path.read_text(encoding="utf-8")
-            if "test_formatters_presence" not in content:
+        if "HEURISTIC_TEST_FORMATTERS" not in completed_task_ids:
+            content = self._read_text_safe(test_fmt_path)
+            if content and "test_formatters_presence" not in content:
                 opportunities.append({
                     "id": "HEURISTIC_TEST_FORMATTERS",
                     "file_path": "tests/test_frontend_logic.py",
@@ -162,7 +169,9 @@ class HeuristicEngine:
 
     def _apply_backend_status_filter(self) -> bool:
         path = self.workspace_root / "src" / "backend" / "handlers.py"
-        content = path.read_text(encoding="utf-8")
+        content = self._read_text_safe(path)
+        if not content:
+            return False
         # Ensure Optional is imported
         if "from typing import Dict, Any, List, Tuple" in content and "Optional" not in content:
             content = content.replace(
@@ -183,7 +192,7 @@ class HeuristicEngine:
 
     def _apply_keyboard_shortcuts(self) -> bool:
         path = self.workspace_root / "src" / "frontend" / "js" / "app.js"
-        content = path.read_text(encoding="utf-8")
+        content = self._read_text_safe(path)
         method = """
   setupKeyboardShortcuts() {
     document.addEventListener('keydown', (e) => {
@@ -212,7 +221,7 @@ class HeuristicEngine:
 
     def _apply_format_relative_time(self) -> bool:
         path = self.workspace_root / "src" / "frontend" / "js" / "utils" / "formatters.js"
-        content = path.read_text(encoding="utf-8")
+        content = self._read_text_safe(path)
         helper = """
 export const formatRelativeTime = (isoString) => {
   if (!isoString) return 'just now';
@@ -236,7 +245,7 @@ export const formatRelativeTime = (isoString) => {
 
     def _apply_test_formatters(self) -> bool:
         path = self.workspace_root / "tests" / "test_frontend_logic.py"
-        content = path.read_text(encoding="utf-8")
+        content = self._read_text_safe(path)
         test_method = """
     def test_formatters_presence(self):
         fmt_path = Path(__file__).resolve().parent.parent / "src" / "frontend" / "js" / "utils" / "formatters.js"
@@ -253,7 +262,7 @@ export const formatRelativeTime = (isoString) => {
 
     def _apply_responsive_touch_targets(self) -> bool:
         path = self.workspace_root / "src" / "frontend" / "css" / "responsive.css"
-        content = path.read_text(encoding="utf-8")
+        content = self._read_text_safe(path)
         addition = """
   /* WCAG 2.1 AA Touch Targets - Min 44px */
   .btn, .btn-icon, .form-input, .select-input {
@@ -270,7 +279,7 @@ export const formatRelativeTime = (isoString) => {
 
     def _apply_a11y_expanded_state(self) -> bool:
         path = self.workspace_root / "src" / "frontend" / "index.html"
-        content = path.read_text(encoding="utf-8")
+        content = self._read_text_safe(path)
         target = '<button id="sidebarToggle" class="btn-icon" aria-label="Toggle navigation menu" type="button">'
         replacement = '<button id="sidebarToggle" class="btn-icon" aria-label="Toggle navigation menu" aria-expanded="false" type="button">'
         if target in content:
@@ -280,7 +289,7 @@ export const formatRelativeTime = (isoString) => {
 
     def _apply_dom_null_guards(self) -> bool:
         path = self.workspace_root / "src" / "frontend" / "js" / "utils" / "dom.js"
-        content = path.read_text(encoding="utf-8")
+        content = self._read_text_safe(path)
         helper = """
 export const createElementWithAttributes = (tag, attributes = {}, children = []) => {
   const el = document.createElement(tag);
@@ -304,7 +313,7 @@ export const createElementWithAttributes = (tag, attributes = {}, children = [])
 
     def _apply_api_retry_backoff(self) -> bool:
         path = self.workspace_root / "src" / "frontend" / "js" / "api.js"
-        content = path.read_text(encoding="utf-8")
+        content = self._read_text_safe(path)
         retry_fn = """
   async fetchWithRetry(url, options = {}, maxRetries = 2, delayMs = 500) {
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -328,7 +337,7 @@ export const createElementWithAttributes = (tag, attributes = {}, children = [])
 
     def _apply_skeleton_shimmer(self) -> bool:
         path = self.workspace_root / "src" / "frontend" / "css" / "components.css"
-        content = path.read_text(encoding="utf-8")
+        content = self._read_text_safe(path)
         shimmer_css = """
 /* Accessible Skeleton Loading States */
 .skeleton-shimmer {
@@ -349,7 +358,7 @@ export const createElementWithAttributes = (tag, attributes = {}, children = [])
 
     def _apply_test_expansion_a11y(self) -> bool:
         path = self.workspace_root / "tests" / "test_accessibility_and_css.py"
-        content = path.read_text(encoding="utf-8")
+        content = self._read_text_safe(path)
         test_method = """
     def test_mobile_touch_targets(self):
         \"\"\"Verify mobile buttons and inputs define minimum 44px touch targets.\"\"\"

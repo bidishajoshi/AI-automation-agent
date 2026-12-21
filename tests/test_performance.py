@@ -79,6 +79,20 @@ class TestPerformanceAndIntegrity(unittest.TestCase):
             asset_path = (frontend_dir / rel).resolve()
             self.assertTrue(asset_path.is_file(), f"Missing asset referenced by index.html: {rel}")
 
+    def test_css_files_balanced_and_non_empty(self):
+        """Ensure all CSS stylesheets are non-empty and have balanced rule braces."""
+        css_files = list(self.root_dir.glob("src/frontend/css/*.css"))
+        self.assertGreaterEqual(len(css_files), 4)
+        for css_file in css_files:
+            content = css_file.read_text(encoding="utf-8")
+            self.assertGreater(len(content.strip()), 0, f"Empty CSS file: {css_file}")
+            stripped_comments = re.sub(r"/\*.*?\*/", "", content, flags=re.DOTALL)
+            self.assertEqual(
+                stripped_comments.count("{"),
+                stripped_comments.count("}"),
+                f"Unbalanced CSS braces in {css_file}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
