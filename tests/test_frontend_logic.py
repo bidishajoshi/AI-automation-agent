@@ -104,7 +104,11 @@ assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIB
 assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: 'src/bad\\u0000file.js' }}).isValid, false);
 
 assert.notEqual(formatDate('not-a-date'), 'Invalid Date');
+assert.equal(formatDate('   '), 'N/A');
+assert.equal(formatDate(true), 'N/A');
 assert.equal(formatRelativeTime('not-a-date'), 'recently');
+assert.equal(formatRelativeTime('   '), 'just now');
+assert.equal(formatRelativeTime(true), 'just now');
 assert.equal(truncate('abcdef', 3), 'abc...');
 assert.equal(truncate('abcdef', -5), 'abcdef');
 assert.equal(truncate('abcdef', Number.NaN), 'abcdef');
@@ -293,6 +297,11 @@ const {{ Dashboard }} = await import('{dash_uri}');
 const {{ Analytics }} = await import('{analytics_uri}');
 
 const board = new TaskBoard({{}});
+let boundListeners = 0;
+bySelector.get('#kanbanContainer').addEventListener = () => {{ boundListeners += 1; }};
+board.bindInteractions();
+board.bindInteractions();
+assert.equal(boundListeners, 2);
 board.renderTasks([
   {{ id: 't-1', title: 'Lowercase task', status: 'done', priority: 'high', targetFile: 'src/frontend/css/base.css' }},
   {{ id: '', title: '   ', status: 'UNKNOWN', priority: 'HIGH' }}

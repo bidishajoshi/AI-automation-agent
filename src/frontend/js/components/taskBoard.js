@@ -12,6 +12,7 @@ export class TaskBoard {
     this.api = api;
     this.container = qs('#kanbanContainer');
     this.pendingIds = new Set();
+    this._interactionsBound = false;
     this.columns = {
       TODO: qs('#todoCards'),
       IN_PROGRESS: qs('#progressCards'),
@@ -27,7 +28,8 @@ export class TaskBoard {
   }
 
   bindInteractions(onTaskUpdated) {
-    if (!this.container) return;
+    if (!this.container || this._interactionsBound) return;
+    this._interactionsBound = true;
 
     const handleActivate = async (card) => {
       const taskId = card.dataset.taskId;
