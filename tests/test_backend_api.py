@@ -94,7 +94,7 @@ class TestBackendApi(unittest.TestCase):
             self.assertEqual(status_ok, 201)
             self.assertEqual(created["title"], "Clean task title")
 
-            for bad_path in ["src/<bad>.js", "src/file?.py", "src/a\x00b.js"]:
+            for bad_path in ["src/<bad>.js", "src/file?.py", "src/a\x00b.js", "src/frontend/", "src\\frontend\\"]:
                 status_bad, data_bad = create_task({"title": "Valid task title", "targetFile": bad_path})
                 self.assertEqual(status_bad, 400)
                 self.assertIn("invalid", data_bad["error"].lower())
@@ -273,6 +273,13 @@ class TestBackendApi(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError) as json_ctx:
                 urllib.request.urlopen(req_malformed, timeout=5)
             self.assertEqual(json_ctx.exception.code, 400)
+
+            req_del = urllib.request.Request(f"http://127.0.0.1:{port}/api/tasks/task-101", method="DELETE")
+            with self.assertRaises(urllib.error.HTTPError) as method_ctx:
+                urllib.request.urlopen(req_del, timeout=5)
+            self.assertEqual(method_ctx.exception.code, 405)
+            self.assertIn("PATCH", method_ctx.exception.headers.get("Allow", ""))
+            self.assertEqual(json.loads(method_ctx.exception.read().decode())["error"], "Method not allowed")
         finally:
             srv.shutdown()
             srv.server_close()

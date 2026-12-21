@@ -142,6 +142,7 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
         if target_file and (
             ".." in target_file
             or target_file.startswith(("/", "\\"))
+            or target_file.endswith(("/", "\\"))
             or bool(_CONTROL_CHARS_RE.search(target_file))
             or bool(_INVALID_PATH_CHARS_RE.search(target_file))
         ):

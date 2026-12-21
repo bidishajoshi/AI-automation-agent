@@ -176,11 +176,33 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
         else:
             self._send_json(404, {"error": "Endpoint not found"})
 
-    def _send_json(self, status: int, data: Any, send_body: bool = True):
+    def _send_method_not_allowed(self):
+        self._send_json(
+            405,
+            {"error": "Method not allowed"},
+            extra_headers={"Allow": "GET, HEAD, POST, PATCH, OPTIONS"},
+        )
+
+    def do_PUT(self):
+        self._send_method_not_allowed()
+
+    def do_DELETE(self):
+        self._send_method_not_allowed()
+
+    def _send_json(
+        self,
+        status: int,
+        data: Any,
+        send_body: bool = True,
+        extra_headers: Optional[dict] = None,
+    ):
         payload = json.dumps(data).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
+        if extra_headers:
+            for header_name, header_val in extra_headers.items():
+                self.send_header(header_name, header_val)
         self.end_headers()
         if not send_body:
             return
