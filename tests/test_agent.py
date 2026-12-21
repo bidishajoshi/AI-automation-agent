@@ -354,6 +354,38 @@ class TestAutonomousAgent(unittest.TestCase):
             )
         )
 
+    def test_execute_task_rejects_directory_and_deduplicates_gemini_models(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_agent = AutonomousContributionAgent(dry_run=True)
+            tmp_agent.workspace_root = Path(tmpdir)
+            (Path(tmpdir) / "subdir").mkdir()
+            ok = tmp_agent.execute_task(
+                {
+                    "file_path": "subdir",
+                    "category": "BUG_FIX",
+                    "task_summary": "Should ignore directory target",
+                    "original_snippet": "a",
+                    "improved_snippet": "b",
+                }
+            )
+            self.assertFalse(ok)
+
+            tmp_agent.model = "gemini-2.5-flash"
+            tmp_agent.config = {
+                "fallback_models": [
+                    "gemini-2.5-flash",
+                    " gemini-2.0-flash ",
+                    "",
+                    None,
+                    "gemini-2.0-flash",
+                    "gemini-1.5-flash",
+                ]
+            }
+            self.assertEqual(
+                tmp_agent._gemini_models_to_try(),
+                ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

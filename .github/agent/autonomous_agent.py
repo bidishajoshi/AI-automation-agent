@@ -372,14 +372,30 @@ class AutonomousContributionAgent:
             print(f"[WARN] {provider_label} failed: {exc}")
             return None
 
+    def _gemini_models_to_try(self) -> List[str]:
+        """Return ordered, deduplicated Gemini model names starting with the primary model."""
+        raw_fallbacks = (
+            self.config.get("fallback_models", ["gemini-2.0-flash", "gemini-1.5-flash"])
+            if isinstance(self.config, dict)
+            else ["gemini-2.0-flash", "gemini-1.5-flash"]
+        )
+        fallback_list = raw_fallbacks if isinstance(raw_fallbacks, list) else []
+        seen = set()
+        ordered: List[str] = []
+        for candidate in [self.model] + fallback_list:
+            if isinstance(candidate, str) and candidate.strip():
+                clean = candidate.strip()
+                if clean not in seen:
+                    seen.add(clean)
+                    ordered.append(clean)
+        return ordered
+
     def call_gemini_api(self, prompt: str) -> Optional[Dict[str, Any]]:
         """Call Gemini REST API with configured model and fallbacks."""
         if not self.api_key_gemini:
             return None
 
-        models_to_try = [self.model] + [
-            m for m in self.config.get("fallback_models", ["gemini-2.0-flash", "gemini-1.5-flash"]) if m != self.model
-        ]
+        models_to_try = self._gemini_models_to_try()
         payload = {
             "contents": [{"role": "user", "parts": [{"text": SYSTEM_PROMPT + "\n\n" + prompt}]}],
             "generationConfig": {
@@ -499,8 +515,8 @@ class AutonomousContributionAgent:
         print(f"       File: {file_path_str}")
         print(f"       Category: {task.get('category')}")
 
-        if not target_file.exists():
-            print(f"[FAIL] Target file does not exist: {file_path_str}")
+        if not target_file.is_file():
+            print(f"[FAIL] Target file does not exist or is not a file: {file_path_str}")
             return False
 
         original_content = target_file.read_text(encoding="utf-8", errors="replace")
