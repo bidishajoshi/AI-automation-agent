@@ -246,6 +246,22 @@ assert.equal(offlineHigh[0].id, 'task-2');
 globalThis.fetch = async () => new Response(JSON.stringify(['invalid-array']), {{ status: 201 }});
 const fallbackCreated = await client.createTask({{ title: 'Offline fallback create' }});
 assert.equal(fallbackCreated.status, 'TODO');
+
+let histUrl = '';
+globalThis.fetch = async (url) => {{
+  histUrl = url;
+  return new Response(JSON.stringify([{{ category: 'BUG_FIX', commitHash: 'abc1234' }}]), {{ status: 200 }});
+}};
+const histRes = await client.getHistory({{ limit: 2, category: ' bug_fix ', q: 'retry' }});
+assert.equal(histRes.length, 1);
+assert.ok(histUrl.includes('limit=2'));
+assert.ok(histUrl.includes('category=BUG_FIX'));
+assert.ok(histUrl.includes('q=retry'));
+
+globalThis.fetch = async () => {{ throw new Error('offline'); }};
+const offlineHist = await client.getHistory({{ category: 'ERROR_HANDLING', limit: 1 }});
+assert.equal(offlineHist.length, 1);
+assert.equal(offlineHist[0].category, 'ERROR_HANDLING');
 console.log('API_CLIENT_OK');
 """
         res = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True)
@@ -328,6 +344,17 @@ assert.equal(bySelector.get('#systemHealthVal').textContent, '100%');
 assert.equal(bySelector.get('#cardHealth .stat-trend').textContent, 'All Tests Passing');
 assert.equal(bySelector.get('#dailyCommitVal').textContent, '0 / 4');
 assert.equal(bySelector.get('#uiLatencyVal').textContent, '0ms');
+
+const latePill = makeEl();
+const lateHealth = makeEl();
+const prevQuery = globalThis.document.querySelector;
+globalThis.document.querySelector = () => null;
+const lateDash = new Dashboard();
+globalThis.document.querySelector = (sel) => (sel === '#systemHealthVal' ? lateHealth : sel === '#systemHealthPill' ? latePill : prevQuery(sel));
+lateDash.updateMetrics({{ health: 85 }});
+assert.equal(lateHealth.textContent, '85%');
+assert.ok(latePill.attributes['aria-label'].includes('85% health'));
+globalThis.document.querySelector = prevQuery;
 
 const analytics = new Analytics();
 analytics.renderHistory([

@@ -30,47 +30,56 @@ export class Dashboard {
   }
 
   updateMetrics(metrics) {
-    if (!metrics || typeof metrics !== 'object') {
+    if (!metrics || typeof metrics !== 'object' || Array.isArray(metrics)) {
       return;
     }
+
+    const healthElem = this.healthElem || qs('#systemHealthVal');
+    const commitElem = this.commitElem || qs('#dailyCommitVal');
+    const a11yElem = this.a11yElem || qs('#a11yScoreVal');
+    const latencyElem = this.latencyElem || qs('#uiLatencyVal');
 
     const rawHealth = parseFiniteMetric(metrics.health);
     const hasValidHealth = rawHealth !== null;
     const healthVal = hasValidHealth ? Math.min(100, Math.max(0, rawHealth)) : 0;
 
-    if (this.healthElem && hasValidHealth) {
-      this.healthElem.textContent = `${healthVal}%`;
+    if (healthElem && hasValidHealth) {
+      healthElem.textContent = `${healthVal}%`;
     }
 
     const healthTrend = qs('#cardHealth .stat-trend');
+    const pill = qs('#systemHealthPill');
     const pillLabel = qs('#systemHealthPill .status-label');
     const pillDot = qs('#systemHealthPill .status-dot');
     if (healthTrend && hasValidHealth) {
       const tier = HEALTH_TIERS.find(t => healthVal >= t.min) || HEALTH_TIERS[HEALTH_TIERS.length - 1];
       healthTrend.textContent = tier.trend;
       healthTrend.className = tier.trendClass;
+      if (pill && typeof pill.setAttribute === 'function') {
+        pill.setAttribute('aria-label', `${tier.pill} (${healthVal}% health)`);
+      }
       if (pillLabel) pillLabel.textContent = tier.pill;
       if (pillDot) pillDot.className = tier.dotClass;
     }
 
     const commitsVal = parseFiniteMetric(metrics.commits);
     const targetVal = parseFiniteMetric(metrics.target);
-    if (this.commitElem && commitsVal !== null) {
+    if (commitElem && commitsVal !== null) {
       const safeCommits = Math.max(0, Math.floor(commitsVal));
       const safeTarget = targetVal !== null && targetVal > 0 ? Math.floor(targetVal) : 4;
-      this.commitElem.textContent = `${safeCommits} / ${safeTarget}`;
+      commitElem.textContent = `${safeCommits} / ${safeTarget}`;
     }
 
     const a11yVal = parseFiniteMetric(metrics.a11yScore);
-    if (this.a11yElem && a11yVal !== null) {
+    if (a11yElem && a11yVal !== null) {
       const safeA11y = Math.min(100, Math.max(0, a11yVal));
-      this.a11yElem.textContent = `${safeA11y}%`;
+      a11yElem.textContent = `${safeA11y}%`;
     }
 
     const latencyVal = parseFiniteMetric(metrics.latencyMs);
-    if (this.latencyElem && latencyVal !== null) {
+    if (latencyElem && latencyVal !== null) {
       const safeLatency = Math.max(0, latencyVal);
-      this.latencyElem.textContent = `${safeLatency}ms`;
+      latencyElem.textContent = `${safeLatency}ms`;
     }
   }
 }

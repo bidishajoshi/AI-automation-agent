@@ -246,15 +246,29 @@ export class ApiClient {
     }
   }
 
-  async getHistory() {
+  async getHistory(filters = {}) {
+    const cleanFilters = this._isPlainObject(filters) ? filters : {};
+    const parsedLimit = Number(cleanFilters.limit);
+    const limit = Number.isInteger(parsedLimit) && parsedLimit > 0 ? parsedLimit : null;
+    const category = typeof cleanFilters.category === 'string' ? cleanFilters.category.trim().toUpperCase() : '';
+    const q = typeof cleanFilters.q === 'string' ? cleanFilters.q.trim() : '';
+
+    const params = new URLSearchParams();
+    if (limit !== null) params.set('limit', String(limit));
+    if (category && category !== 'ALL') params.set('category', category);
+    if (q) params.set('q', q);
+    const queryStr = params.toString();
+    const url = queryStr ? `${this.baseUrl}/api/history?${queryStr}` : `${this.baseUrl}/api/history`;
+
     try {
-      const response = await this.fetchWithRetry(`${this.baseUrl}/api/history`, {}, 1, 300);
+      const response = await this.fetchWithRetry(url, {}, 1, 300);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       if (!Array.isArray(data)) throw new Error('Invalid history payload');
       return data;
     } catch {
-      return [
+      const normQ = q.toLowerCase();
+      let entries = [
         {
           timestamp: '2026-11-20 16:20 UTC',
           category: 'RESPONSIVE_CSS',
@@ -284,6 +298,17 @@ export class ApiClient {
           commitHash: '2cae392'
         }
       ];
+      if (category && category !== 'ALL') {
+        entries = entries.filter(e => String(e.category || '').trim().toUpperCase() === category);
+      }
+      if (normQ) {
+        entries = entries.filter(e =>
+          [e.description, e.category, e.filePath, e.commitHash].some(
+            val => typeof val === 'string' && val.toLowerCase().includes(normQ)
+          )
+        );
+      }
+      return limit !== null ? entries.slice(0, limit) : entries;
     }
   }
 }
