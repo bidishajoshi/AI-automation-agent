@@ -42,6 +42,9 @@ class TaskModel:
             self.target_file = self.target_file.strip() or None
         else:
             self.target_file = None
+        now_iso = datetime.now(timezone.utc).isoformat()
+        self.created_at = self.created_at.strip() or now_iso if isinstance(self.created_at, str) else now_iso
+        self.updated_at = self.updated_at.strip() or now_iso if isinstance(self.updated_at, str) else now_iso
 
     def to_dict(self) -> Dict[str, Any]:
         return {

@@ -139,8 +139,12 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
         target_file = target_file.strip() or None
         if target_file and len(target_file) > 260:
             return 400, {"error": "Target file path must be at most 260 characters long"}
+        has_dot_segment = bool(target_file) and any(
+            set(seg) == {"."} for seg in re.split(r"[\\/]", target_file) if seg
+        )
         if target_file and (
-            ".." in target_file
+            has_dot_segment
+            or ".." in target_file
             or target_file.startswith(("/", "\\"))
             or target_file.endswith(("/", "\\"))
             or bool(_CONTROL_CHARS_RE.search(target_file))
@@ -191,9 +195,11 @@ def get_system_metrics() -> Tuple[int, Dict[str, Any]]:
 def get_commit_history(
     limit: Optional[int] = None,
     category_filter: Optional[str] = None,
+    search_query: Optional[str] = None,
 ) -> Tuple[int, List[Dict[str, Any]]]:
     safe_limit = limit if isinstance(limit, int) and not isinstance(limit, bool) and limit > 0 else None
     norm_category = category_filter.strip().upper() if isinstance(category_filter, str) else ""
+    norm_query = search_query.strip().lower() if isinstance(search_query, str) else ""
     entries: Optional[List[Dict[str, Any]]] = None
     memory_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".github", "agent_memory.json"))
     if os.path.exists(memory_path):
@@ -227,4 +233,12 @@ def get_commit_history(
         ]
     if norm_category:
         entries = [e for e in entries if str(e.get("category", "")).strip().upper() == norm_category]
+    if norm_query:
+        entries = [
+            e for e in entries
+            if norm_query in str(e.get("description", "")).lower()
+            or norm_query in str(e.get("category", "")).lower()
+            or norm_query in str(e.get("filePath", "")).lower()
+            or norm_query in str(e.get("commitHash", "")).lower()
+        ]
     return 200, (entries[:safe_limit] if safe_limit else entries)

@@ -94,6 +94,7 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
             query_params = parse_qs(parsed.query)
             raw_limit = query_params.get("limit", [None])[0]
             raw_category = query_params.get("category", [None])[0]
+            raw_query = query_params.get("q", [None])[0]
             limit = None
             if isinstance(raw_limit, str) and raw_limit.strip():
                 try:
@@ -105,7 +106,12 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
             category_filter = (
                 raw_category.strip().upper() if isinstance(raw_category, str) and raw_category.strip() else None
             )
-            status, data = get_commit_history(limit=limit, category_filter=category_filter)
+            search_query = raw_query.strip() if isinstance(raw_query, str) and raw_query.strip() else None
+            status, data = get_commit_history(
+                limit=limit,
+                category_filter=category_filter,
+                search_query=search_query,
+            )
             self._send_json(status, data, send_body=send_body)
         elif parsed.path == "/api/health":
             self._send_json(200, {"status": "healthy", "service": "DevPulse Backend"}, send_body=send_body)

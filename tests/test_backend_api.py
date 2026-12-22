@@ -94,7 +94,7 @@ class TestBackendApi(unittest.TestCase):
             self.assertEqual(status_ok, 201)
             self.assertEqual(created["title"], "Clean task title")
 
-            for bad_path in ["src/<bad>.js", "src/file?.py", "src/a\x00b.js", "src/frontend/", "src\\frontend\\"]:
+            for bad_path in ["src/<bad>.js", "src/file?.py", "src/a\x00b.js", "src/frontend/", "src\\frontend\\", ".", "src/./app.js"]:
                 status_bad, data_bad = create_task({"title": "Valid task title", "targetFile": bad_path})
                 self.assertEqual(status_bad, 400)
                 self.assertIn("invalid", data_bad["error"].lower())
@@ -233,6 +233,14 @@ class TestBackendApi(unittest.TestCase):
                 self.assertLessEqual(len(cat_items), 2)
                 self.assertTrue(all(item["category"] == "ACCESSIBILITY" for item in cat_items))
 
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{port}/api/history?q=wcag&limit=3", timeout=5
+            ) as hist_query:
+                self.assertEqual(hist_query.status, 200)
+                q_items = json.loads(hist_query.read().decode())
+                self.assertGreaterEqual(len(q_items), 1)
+                self.assertLessEqual(len(q_items), 3)
+
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/index.html", timeout=5) as static_resp:
                 self.assertEqual(static_resp.status, 200)
                 self.assertEqual(static_resp.headers.get("X-Content-Type-Options"), "nosniff")
@@ -363,6 +371,8 @@ class TestBackendApi(unittest.TestCase):
             priority=" ",
             status=" ",
             target_file=123,
+            created_at=None,
+            updated_at="   ",
         )
         self.assertEqual(coerced_task.id, "")
         self.assertEqual(coerced_task.title, "")
@@ -370,6 +380,8 @@ class TestBackendApi(unittest.TestCase):
         self.assertEqual(coerced_task.priority, "MEDIUM")
         self.assertEqual(coerced_task.status, "TODO")
         self.assertIsNone(coerced_task.target_file)
+        self.assertTrue(len(coerced_task.created_at) >= 10)
+        self.assertTrue(len(coerced_task.updated_at) >= 10)
 
         safe_metrics = SystemMetrics(
             health=None,
@@ -389,6 +401,16 @@ class TestBackendApi(unittest.TestCase):
         self.assertTrue(any(t["id"] == "task-104" for t in matched))
         _, ws_query = get_all_tasks(search_query="   ")
         self.assertEqual(len(ws_query), len(get_all_tasks()[1]))
+
+        status_hq, hist_matched = get_commit_history(limit=2, search_query="responsive")
+        self.assertEqual(status_hq, 200)
+        self.assertGreaterEqual(len(hist_matched), 1)
+        self.assertTrue(
+            all(
+                "responsive" in (e["description"] + e["category"] + e["filePath"] + e["commitHash"]).lower()
+                for e in hist_matched
+            )
+        )
 
 
 if __name__ == "__main__":
