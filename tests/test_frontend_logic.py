@@ -100,6 +100,9 @@ assert.equal(validateTaskInput({{ title: 'a\\u0000b\\u0007c', category: 'ACCESSI
 assert.equal(validateTaskInput({{ title: 'a'.repeat(201), category: 'ACCESSIBILITY', priority: 'HIGH' }}).isValid, false);
 assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: '/etc/passwd' }}).isValid, false);
 assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: '../secret.env' }}).isValid, false);
+assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: '.' }}).isValid, false);
+assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: 'src/./app.js' }}).isValid, false);
+assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: '.gitignore' }}).isValid, true);
 assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: 'src/frontend/' }}).isValid, false);
 assert.equal(validateTaskInput({{ title: 'Valid task title', category: 'ACCESSIBILITY', priority: 'HIGH', targetFile: 'src/bad\\u0000file.js' }}).isValid, false);
 
@@ -122,14 +125,15 @@ assert.equal(formatCategory({{}}).label, 'General');
 assert.equal(escapeHTML(0), '0');
 assert.equal(escapeHTML('<script>"x"</script>'), '&lt;script&gt;&quot;x&quot;&lt;/script&gt;');
 globalThis.document = {{
-  createElement: () => ({{ attrs: {{}}, setAttribute(k, v) {{ this.attrs[k] = v; }} }}),
+  createElement: () => ({{ attrs: {{}}, children: [], setAttribute(k, v) {{ this.attrs[k] = v; }}, appendChild(c) {{ this.children.push(c); }} }}),
   createTextNode: (t) => t
 }};
-const safeEl = createElementWithAttributes('span', {{ className: 'badge', onclick: 'alert(1)', innerHTML: 'x', 'data-id': '42' }});
+const safeEl = createElementWithAttributes('span', {{ className: 'badge', onclick: 'alert(1)', innerHTML: 'x', 'data-id': '42' }}, [{{ nodeType: 1 }}]);
 assert.equal(safeEl.className, 'badge');
 assert.equal(safeEl.attrs['data-id'], '42');
 assert.equal(safeEl.attrs.onclick, undefined);
 assert.equal(safeEl.attrs.innerHTML, undefined);
+assert.equal(safeEl.children.length, 1);
 
 const toastContainer = {{ children: [], appendChild(c) {{ this.children.push(c); }} }};
 let clickDismiss = null;
@@ -375,10 +379,11 @@ import assert from 'node:assert/strict';
 const bodyAttrs = {{}};
 const btnAttrs = {{}};
 const metaAttrs = {{}};
+let toggleListenerCount = 0;
 const toggleBtn = {{
   innerHTML: '',
   setAttribute: (k, v) => {{ btnAttrs[k] = v; }},
-  addEventListener: () => {{}}
+  addEventListener: () => {{ toggleListenerCount += 1; }}
 }};
 globalThis.document = {{
   body: {{ setAttribute: (k, v) => {{ bodyAttrs[k] = v; }} }},
@@ -393,6 +398,9 @@ globalThis.localStorage = {{
 const {{ ThemeManager }} = await import('{theme_uri}');
 const tm = new ThemeManager();
 assert.equal(tm.currentTheme, 'dark');
+tm.init();
+tm.init();
+assert.equal(toggleListenerCount, 1);
 tm.applyTheme('bogus-theme');
 assert.equal(bodyAttrs['data-theme'], 'dark');
 assert.equal(btnAttrs['aria-pressed'], 'false');
@@ -401,6 +409,10 @@ assert.equal(bodyAttrs['data-theme'], 'light');
 assert.equal(btnAttrs['aria-pressed'], 'true');
 assert.equal(metaAttrs['content'], '#f8fafc');
 assert.ok(toggleBtn.innerHTML.includes('aria-hidden="true"'));
+
+globalThis.window = {{ matchMedia: () => ({{ matches: true }}) }};
+const osLightTm = new ThemeManager();
+assert.equal(osLightTm.currentTheme, 'light');
 console.log('THEME_MANAGER_OK');
 """
         res = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True)

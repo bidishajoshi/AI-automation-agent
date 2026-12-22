@@ -29,7 +29,7 @@ export const escapeHTML = (str) => {
 
 export const showToast = (message, type = 'success', duration = 3000) => {
   const container = qs('#toastContainer');
-  if (!container) return;
+  if (!container || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
 
   while (container.children && container.children.length >= 5) {
     const oldest = container.children[0];
@@ -82,8 +82,11 @@ export const createElementWithAttributes = (tag, attributes = {}, children = [])
   }
   if (Array.isArray(children)) {
     children.forEach(child => {
+      const isDomNode = typeof Node !== 'undefined'
+        ? child instanceof Node
+        : Boolean(child && typeof child === 'object' && 'nodeType' in child);
       if (typeof child === 'string') el.appendChild(document.createTextNode(child));
-      else if (child instanceof Node) el.appendChild(child);
+      else if (isDomNode) el.appendChild(child);
     });
   }
   return el;

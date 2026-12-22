@@ -5,19 +5,31 @@
 export class ThemeManager {
   constructor() {
     this.storageKey = 'devpulse_theme';
+    this._bound = false;
     let savedTheme = null;
     try {
       savedTheme = localStorage.getItem(this.storageKey);
     } catch {
       // LocalStorage disabled or blocked in restricted contexts
     }
-    this.currentTheme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark';
+    if (savedTheme === 'light' || savedTheme === 'dark') {
+      this.currentTheme = savedTheme;
+    } else if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: light)').matches
+    ) {
+      this.currentTheme = 'light';
+    } else {
+      this.currentTheme = 'dark';
+    }
   }
 
   init() {
     this.applyTheme(this.currentTheme);
-    const toggleBtn = document.getElementById('themeToggleBtn');
-    if (toggleBtn) {
+    const toggleBtn = typeof document !== 'undefined' ? document.getElementById('themeToggleBtn') : null;
+    if (toggleBtn && !this._bound) {
+      this._bound = true;
       toggleBtn.addEventListener('click', () => this.toggleTheme());
     }
   }
@@ -35,6 +47,7 @@ export class ThemeManager {
   applyTheme(theme) {
     const safeTheme = theme === 'light' ? 'light' : 'dark';
     this.currentTheme = safeTheme;
+    if (typeof document === 'undefined') return;
     if (document.body) {
       document.body.setAttribute('data-theme', safeTheme);
     }

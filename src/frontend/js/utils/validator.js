@@ -49,9 +49,11 @@ export const validateTaskInput = (data) => {
       errors.targetFile = 'Target file path must be a string';
     } else {
       const trimmed = data.targetFile.trim();
+      const hasDotSegment = trimmed.split(/[\\/]/).some(seg => /^\.+$/.test(seg));
       if (trimmed.length > 260) {
         errors.targetFile = 'Target file path must be at most 260 characters long';
       } else if (
+        hasDotSegment ||
         trimmed.includes('..') ||
         /^[\\/]/.test(trimmed) ||
         /[\\/]$/.test(trimmed) ||
