@@ -268,11 +268,11 @@ class AutonomousContributionAgent:
         return scannable
 
     @staticmethod
-    def _parse_json_response(raw_text: str) -> Optional[Dict[str, Any]]:
-        """Extract and parse a JSON object, stripping optional markdown code fences."""
-        if not raw_text:
+    def _parse_json_response(raw_text: Any) -> Optional[Dict[str, Any]]:
+        """Extract and parse a JSON object, stripping BOM and optional markdown code fences."""
+        if not isinstance(raw_text, str) or not raw_text.strip():
             return None
-        cleaned = raw_text.strip()
+        cleaned = raw_text.lstrip("\ufeff").strip()
         fence_match = re.match(r"^```(?:json)?\s*(.*?)\s*```$", cleaned, re.DOTALL | re.IGNORECASE)
         if fence_match:
             cleaned = fence_match.group(1).strip()
@@ -384,8 +384,8 @@ class AutonomousContributionAgent:
         ordered: List[str] = []
         for candidate in [self.model] + fallback_list:
             if isinstance(candidate, str) and candidate.strip():
-                clean = candidate.strip()
-                if clean not in seen:
+                clean = candidate.strip().removeprefix("models/").strip()
+                if clean and "/" not in clean and not re.search(r"\s", clean) and clean not in seen:
                     seen.add(clean)
                     ordered.append(clean)
         return ordered

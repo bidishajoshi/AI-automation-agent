@@ -398,6 +398,24 @@ class TestAutonomousAgent(unittest.TestCase):
             opportunities = engine.find_opportunities([])
             self.assertEqual([op["id"] for op in opportunities], ["HEURISTIC_RESPONSIVE_TOUCH_TARGETS"])
 
+    def test_parse_json_bom_and_model_prefix_normalization(self):
+        self.assertIsNone(self.agent._parse_json_response(None))
+        self.assertIsNone(self.agent._parse_json_response(123))
+        parsed = self.agent._parse_json_response('\ufeff{"has_improvement": false, "reason": "ok"}')
+        self.assertEqual(parsed, {"has_improvement": False, "reason": "ok"})
+
+        tmp_agent = AutonomousContributionAgent(dry_run=True)
+        tmp_agent.model = "models/gemini-2.5-flash"
+        tmp_agent.config = {
+            "fallback_models": [
+                "models/gemini-2.5-flash",
+                "models/gemini-2.0-flash",
+                "invalid model",
+                "bad/path",
+            ]
+        }
+        self.assertEqual(tmp_agent._gemini_models_to_try(), ["gemini-2.5-flash", "gemini-2.0-flash"])
+
 
 if __name__ == "__main__":
     unittest.main()
