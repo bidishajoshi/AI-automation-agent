@@ -460,6 +460,12 @@ body[data-theme="light"] .cat-opt { color: #b45309; }
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.stat-value,
+.column-counter,
+.data-table td {
+  font-variant-numeric: tabular-nums;
+}
+
 .data-table th {
   background-color: var(--bg-tertiary);
   color: var(--text-secondary);

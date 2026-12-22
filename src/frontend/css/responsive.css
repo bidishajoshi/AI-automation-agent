@@ -26,6 +26,7 @@
 
   .nav-link {
     min-height: 44px;
+    touch-action: manipulation;
   }
 
   .sidebar-backdrop {
@@ -89,6 +90,10 @@
 
   .kanban-column {
     min-height: 160px;
+  }
+
+  .modal-card {
+    padding: var(--spacing-lg);
   }
 
   .form-row {

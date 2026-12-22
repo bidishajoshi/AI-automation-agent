@@ -167,6 +167,14 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('id="mainContent" role="main" tabindex="-1"', self.html_content)
         self.assertIn('.skip-link:focus', layout_css)
 
+    def test_selection_tabular_nums_and_nav_touch_action(self):
+        """Ensure ::selection highlight, tabular numeric alignment, and tablet nav touch-action exist."""
+        comp_css = (self.root_dir / "src" / "frontend" / "css" / "components.css").read_text(encoding="utf-8")
+        self.assertIn('::selection', self.base_css)
+        self.assertIn('font-variant-numeric: tabular-nums;', comp_css)
+        self.assertIn('touch-action: manipulation;', self.responsive_css)
+        self.assertIn('padding: var(--spacing-lg);', self.responsive_css)
+
 
 if __name__ == "__main__":
     unittest.main()

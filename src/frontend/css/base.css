@@ -103,3 +103,8 @@ html, body {
   outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }
+
+::selection {
+  background-color: rgba(var(--primary-rgb), 0.3);
+  color: var(--text-primary);
+}
