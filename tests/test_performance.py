@@ -62,11 +62,22 @@ class TestPerformanceAndIntegrity(unittest.TestCase):
 
         memory_data = json.loads((self.root_dir / ".github" / "agent_memory.json").read_text(encoding="utf-8"))
         self.assertIsInstance(memory_data, dict)
-        self.assertIsInstance(memory_data.get("completed_tasks"), list)
+        completed_tasks = memory_data.get("completed_tasks")
+        self.assertIsInstance(completed_tasks, list)
         self.assertIsInstance(memory_data.get("inspected_files"), dict)
         self.assertIsInstance(memory_data.get("metrics"), dict)
         self.assertGreaterEqual(memory_data.get("total_runs", -1), 0)
-        self.assertGreaterEqual(memory_data.get("total_commits_generated", -1), 0)
+        self.assertGreaterEqual(memory_data.get("total_commits_generated", -1), len(completed_tasks))
+
+        seen_ids = set()
+        for entry in completed_tasks:
+            self.assertIsInstance(entry, dict)
+            for req_key in ("id", "category", "commit_hash", "timestamp"):
+                val = entry.get(req_key)
+                self.assertIsInstance(val, str, f"Missing/non-str {req_key} in {entry}")
+                self.assertTrue(val.strip(), f"Empty {req_key} in {entry}")
+            self.assertNotIn(entry["id"], seen_ids, f"Duplicate completed_task id: {entry['id']}")
+            seen_ids.add(entry["id"])
 
     def test_frontend_index_asset_references_exist(self):
         """Verify every local stylesheet and module script linked by index.html exists on disk."""
@@ -92,6 +103,22 @@ class TestPerformanceAndIntegrity(unittest.TestCase):
                 stripped_comments.count("}"),
                 f"Unbalanced CSS braces in {css_file}",
             )
+
+    def test_frontend_js_relative_imports_resolve(self):
+        """Verify every relative ES module import inside src/frontend/js/ resolves to an existing file."""
+        js_root = (self.root_dir / "src" / "frontend" / "js").resolve()
+        js_files = list(js_root.glob("**/*.js"))
+        self.assertGreaterEqual(len(js_files), 8)
+        checked_imports = 0
+        for js_file in js_files:
+            content = js_file.read_text(encoding="utf-8")
+            imports = re.findall(r"""^\s*import\s+.+?\s+from\s+['"](\.[^'"]+)['"]""", content, flags=re.MULTILINE)
+            for rel_import in imports:
+                target = (js_file.parent / rel_import).resolve()
+                self.assertTrue(target.is_relative_to(js_root), f"Import escapes js root: {rel_import} in {js_file}")
+                self.assertTrue(target.is_file(), f"Broken relative import {rel_import} in {js_file}")
+                checked_imports += 1
+        self.assertGreaterEqual(checked_imports, 5)
 
 
 if __name__ == "__main__":
