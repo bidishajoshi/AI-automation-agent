@@ -222,6 +222,8 @@ class HeuristicEngine:
     def _apply_format_relative_time(self) -> bool:
         path = self.workspace_root / "src" / "frontend" / "js" / "utils" / "formatters.js"
         content = self._read_text_safe(path)
+        if not content or "formatRelativeTime" in content:
+            return False
         helper = """
 export const formatRelativeTime = (isoString) => {
   if (!isoString) return 'just now';
@@ -290,6 +292,8 @@ export const formatRelativeTime = (isoString) => {
     def _apply_dom_null_guards(self) -> bool:
         path = self.workspace_root / "src" / "frontend" / "js" / "utils" / "dom.js"
         content = self._read_text_safe(path)
+        if not content or "createElementWithAttributes" in content:
+            return False
         helper = """
 export const createElementWithAttributes = (tag, attributes = {}, children = []) => {
   const el = document.createElement(tag);
@@ -338,6 +342,8 @@ export const createElementWithAttributes = (tag, attributes = {}, children = [])
     def _apply_skeleton_shimmer(self) -> bool:
         path = self.workspace_root / "src" / "frontend" / "css" / "components.css"
         content = self._read_text_safe(path)
+        if not content or "skeleton-shimmer" in content:
+            return False
         shimmer_css = """
 /* Accessible Skeleton Loading States */
 .skeleton-shimmer {

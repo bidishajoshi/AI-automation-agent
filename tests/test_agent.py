@@ -416,6 +416,19 @@ class TestAutonomousAgent(unittest.TestCase):
         }
         self.assertEqual(tmp_agent._gemini_models_to_try(), ["gemini-2.5-flash", "gemini-2.0-flash"])
 
+    def test_heuristic_apply_helpers_safe_on_missing_and_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            engine = HeuristicEngine(Path(tmpdir))
+            self.assertFalse(engine._apply_format_relative_time())
+            self.assertFalse(engine._apply_dom_null_guards())
+            self.assertFalse(engine._apply_skeleton_shimmer())
+
+            dom_path = Path(tmpdir) / "src" / "frontend" / "js" / "utils" / "dom.js"
+            dom_path.parent.mkdir(parents=True, exist_ok=True)
+            dom_path.write_text("export const qs = (s) => document.querySelector(s);\n", encoding="utf-8")
+            self.assertTrue(engine._apply_dom_null_guards())
+            self.assertFalse(engine._apply_dom_null_guards())
+
 
 if __name__ == "__main__":
     unittest.main()
