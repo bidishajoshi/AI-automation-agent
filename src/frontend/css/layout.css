@@ -158,6 +158,7 @@
   flex-direction: column;
   justify-content: space-between;
   padding: var(--spacing-md) 0;
+  overflow-y: auto;
   transition: transform var(--transition-normal);
 }
 
@@ -227,6 +228,10 @@
   padding: var(--spacing-xl);
   overflow-y: auto;
   background-color: var(--bg-primary);
+}
+
+.app-main:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .view-section {

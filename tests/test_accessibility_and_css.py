@@ -175,6 +175,16 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('touch-action: manipulation;', self.responsive_css)
         self.assertIn('padding: var(--spacing-lg);', self.responsive_css)
 
+    def test_decorative_svgs_hidden_and_sidebar_scrollable(self):
+        """Ensure decorative HTML icons are hidden from screen readers and sidebar scrolls safely."""
+        layout_css = (self.root_dir / "src" / "frontend" / "css" / "layout.css").read_text(encoding="utf-8")
+        svg_tags = re.findall(r'<svg([^>]*)>', self.html_content, re.IGNORECASE)
+        self.assertGreaterEqual(len(svg_tags), 10)
+        for attrs in svg_tags:
+            self.assertIn('aria-hidden="true"', attrs)
+        self.assertIn('overflow-y: auto;', layout_css)
+        self.assertIn('.app-main:focus:not(:focus-visible)', layout_css)
+
 
 if __name__ == "__main__":
     unittest.main()
