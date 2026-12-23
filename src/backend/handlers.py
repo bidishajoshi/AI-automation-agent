@@ -11,6 +11,7 @@ from typing import Dict, Any, List, Tuple, Optional
 from src.backend.models import TaskModel, SystemMetrics
 
 _STORE_LOCK = threading.RLock()
+MAX_TASKS_STORE = 500
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
 _INVALID_PATH_CHARS_RE = re.compile(r'[<>:"|?*]')
 
@@ -153,6 +154,8 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
             return 400, {"error": "Target file path contains invalid characters or traversal sequence"}
 
     with _STORE_LOCK:
+        if len(_TASKS_STORE) >= MAX_TASKS_STORE:
+            return 429, {"error": "Task queue capacity limit reached"}
         new_task = TaskModel(
             id=_next_task_id(),
             title=title,

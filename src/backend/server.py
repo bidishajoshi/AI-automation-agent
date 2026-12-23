@@ -6,6 +6,7 @@ Uses standard Python library (http.server) for zero external dependencies.
 
 import json
 import os
+import re
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Optional
@@ -117,7 +118,7 @@ class DevPulseHandler(SimpleHTTPRequestHandler):
             self._send_json(200, {"status": "healthy", "service": "DevPulse Backend"}, send_body=send_body)
         elif parsed.path.startswith("/api/"):
             self._send_json(404, {"error": "Endpoint not found"}, send_body=send_body)
-        elif any(part.startswith(".") for part in unquote(parsed.path).split("/") if part):
+        elif any(part.startswith(".") or part == ".." for part in re.split(r"[\\/]", unquote(parsed.path)) if part):
             self._send_json(404, {"error": "Resource not found"}, send_body=send_body)
         elif send_body:
             super().do_GET()

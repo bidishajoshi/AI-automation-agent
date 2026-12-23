@@ -10,6 +10,7 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer
+from unittest.mock import patch
 from src.backend.models import TaskModel, SystemMetrics
 from src.backend.server import DevPulseHandler, _parse_port
 from src.backend.handlers import (
@@ -87,6 +88,11 @@ class TestBackendApi(unittest.TestCase):
         self.assertEqual(status_long_path, 400)
         self.assertIn("260", data_path["error"])
 
+        with patch("src.backend.handlers.MAX_TASKS_STORE", len(_TASKS_STORE)):
+            status_cap, data_cap = create_task({"title": "Task when store full"})
+            self.assertEqual(status_cap, 429)
+            self.assertIn("capacity", data_cap["error"].lower())
+
     def test_create_task_sanitizes_control_chars_and_blocks_invalid_target_chars(self):
         initial_count = len(_TASKS_STORE)
         try:
@@ -154,9 +160,11 @@ class TestBackendApi(unittest.TestCase):
                 self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
                 self.assertEqual(json.loads(resp.read().decode())["status"], "healthy")
 
-            with self.assertRaises(urllib.error.HTTPError) as dot_ctx:
-                urllib.request.urlopen(f"http://127.0.0.1:{port}/.env", timeout=5)
-            self.assertEqual(dot_ctx.exception.code, 404)
+            for blocked_path in ["/.env", "/css%5c.env", "/css/%2e%2e/.env"]:
+                with self.assertRaises(urllib.error.HTTPError) as dot_ctx:
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}{blocked_path}", timeout=5)
+                self.assertEqual(dot_ctx.exception.code, 404)
+                dot_ctx.exception.close()
 
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/metrics", timeout=5) as metrics_resp:
                 self.assertEqual(metrics_resp.status, 200)
