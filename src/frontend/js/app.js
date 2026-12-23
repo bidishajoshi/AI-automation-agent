@@ -18,6 +18,7 @@ class App {
     this.taskBoard = new TaskBoard(this.api);
     this.analytics = new Analytics();
     this.tasks = [];
+    this.history = [];
     this._refreshSeq = 0;
   }
 
@@ -131,7 +132,11 @@ class App {
       if (view === 'tasks') {
         const kanban = qs('#kanbanContainer');
         if (kanban && typeof kanban.scrollIntoView === 'function') {
-          kanban.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          const reduceMotion =
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          kanban.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
         }
       } else if (mainContent) {
         mainContent.scrollTop = 0;
@@ -187,6 +192,15 @@ class App {
 
     const closeModal = (restoreFocus = true) => {
       if (modal) {
+        if (
+          typeof document !== 'undefined' &&
+          document.activeElement &&
+          typeof modal.contains === 'function' &&
+          modal.contains(document.activeElement) &&
+          typeof document.activeElement.blur === 'function'
+        ) {
+          document.activeElement.blur();
+        }
         modal.classList.remove('open');
         modal.setAttribute('aria-hidden', 'true');
         clearErrors();

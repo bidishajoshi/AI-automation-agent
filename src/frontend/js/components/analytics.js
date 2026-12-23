@@ -18,7 +18,10 @@ export class Analytics {
     const entries = Array.isArray(historyEntries) ? historyEntries : [];
     if (entries.length === 0) {
       const row = document.createElement('tr');
-      const safeMsg = escapeHTML(emptyMessage || 'No commit history recorded yet.');
+      const fallbackEmpty = typeof emptyMessage === 'string' && emptyMessage.trim()
+        ? emptyMessage.trim()
+        : 'No commit history recorded yet.';
+      const safeMsg = escapeHTML(fallbackEmpty);
       row.innerHTML = `<td colspan="6" style="text-align:center; color: var(--text-muted); padding: 2rem;">${safeMsg}</td>`;
       tbody.appendChild(row);
       return;
@@ -27,7 +30,9 @@ export class Analytics {
     entries.forEach(entry => {
       if (!entry || typeof entry !== 'object') return;
       const row = document.createElement('tr');
-      const rawTimestamp = entry.timestamp || 'N/A';
+      const rawTimestamp = typeof entry.timestamp === 'string' && entry.timestamp.trim()
+        ? entry.timestamp.trim()
+        : 'N/A';
       const timestamp = escapeHTML(formatDate(rawTimestamp));
       const rawTimestampEscaped = escapeHTML(rawTimestamp);
       const catInfo = formatCategory(entry.category);
