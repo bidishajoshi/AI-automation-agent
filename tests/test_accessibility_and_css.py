@@ -185,6 +185,16 @@ class TestAccessibilityAndCSS(unittest.TestCase):
         self.assertIn('overflow-y: auto;', layout_css)
         self.assertIn('.app-main:focus:not(:focus-visible)', layout_css)
 
+    def test_mobile_modal_close_specificity_and_forced_colors(self):
+        """Ensure modal close buttons preserve 44px targets on mobile and support forced-colors mode."""
+        comp_css = (self.root_dir / "src" / "frontend" / "css" / "components.css").read_text(encoding="utf-8")
+        self.assertIn('.modal-header .btn-icon', self.responsive_css)
+        self.assertIn('.action-group .btn', self.responsive_css)
+        self.assertIn('.toast {\n    width: 100%;', self.responsive_css)
+        self.assertIn('@media (forced-colors: active)', comp_css)
+        self.assertIn('outline: 2px solid Highlight;', comp_css)
+        self.assertIn('.task-card:active', comp_css)
+
 
 if __name__ == "__main__":
     unittest.main()

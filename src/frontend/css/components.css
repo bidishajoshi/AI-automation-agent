@@ -248,6 +248,10 @@
   transform: translateY(-1px);
 }
 
+.task-card:active {
+  transform: translateY(0);
+}
+
 .task-card:focus-visible {
   outline: none;
   border-color: var(--border-focus);
@@ -543,4 +547,22 @@ body[data-theme="light"] .cat-opt { color: #b45309; }
 @keyframes skeleton-shimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
+}
+
+/* High Contrast / Forced Colors Accessibility Support */
+@media (forced-colors: active) {
+  .task-card,
+  .badge,
+  .toast,
+  .kanban-column {
+    border: 1px solid CanvasText;
+  }
+
+  .task-card:focus-visible,
+  .select-input:focus-visible,
+  .form-input:focus-visible,
+  .table-container:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }

@@ -79,6 +79,11 @@
     margin-top: var(--spacing-sm);
   }
 
+  .action-group .btn,
+  .action-group .select-input {
+    flex: 1 1 auto;
+  }
+
   .stats-grid {
     grid-template-columns: 1fr;
     gap: var(--spacing-sm);
@@ -113,8 +118,10 @@
     touch-action: manipulation;
   }
 
-  .btn-icon {
+  .btn-icon,
+  .modal-header .btn-icon {
     min-width: 44px;
+    min-height: 44px;
   }
 
   /* Mobile Table Optimization */
@@ -147,6 +154,14 @@
     right: var(--spacing-md);
     bottom: var(--spacing-md);
     max-width: none;
+  }
+
+  .toast {
+    width: 100%;
+  }
+
+  .kanban-column {
+    padding: var(--spacing-sm);
   }
 
   .modal-card {
