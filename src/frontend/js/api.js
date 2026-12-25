@@ -25,8 +25,29 @@ export class ApiClient {
     }
   }
 
+  _parseRetryAfterMs(headerValue) {
+    if (headerValue === null || headerValue === undefined) return null;
+    const raw = String(headerValue).trim();
+    if (!raw) return null;
+    const seconds = Number(raw);
+    if (Number.isFinite(seconds)) {
+      return seconds > 0 ? seconds * 1000 : null;
+    }
+    const targetMs = Date.parse(raw);
+    if (Number.isFinite(targetMs)) {
+      const deltaMs = targetMs - Date.now();
+      return deltaMs > 0 ? deltaMs : null;
+    }
+    return null;
+  }
+
   async fetchWithRetry(url, options = {}, maxRetries = 2, delayMs = 500) {
-    const method = (options && options.method ? String(options.method) : 'GET').toUpperCase();
+    const safeOptions = options && typeof options === 'object' ? options : {};
+    const { timeoutMs: customTimeoutMs, ...requestOptions } = safeOptions;
+    const timeoutMs = Number.isFinite(customTimeoutMs) && customTimeoutMs > 0
+      ? Math.min(customTimeoutMs, 30000)
+      : 2000;
+    const method = (requestOptions.method ? String(requestOptions.method) : 'GET').toUpperCase();
     const canRetryMethod = method === 'GET' || method === 'HEAD';
     const safeMaxRetries = Number.isFinite(maxRetries) ? maxRetries : 2;
     const retries = canRetryMethod ? Math.max(0, Math.min(safeMaxRetries, 5)) : 0;
@@ -35,21 +56,22 @@ export class ApiClient {
     for (let attempt = 0; attempt <= retries; attempt++) {
       let waitMs = Math.min(baseDelay * Math.pow(2, attempt), 5000);
       try {
-        const response = await this.fetchWithTimeout(url, options, 2000);
+        const response = await this.fetchWithTimeout(url, requestOptions, timeoutMs);
         const isTransient = response.status === 408 || response.status === 429 || response.status >= 500;
         if (response.ok || !isTransient) {
           return response;
         }
-        const retryAfterSec =
+        const rawRetryAfter =
           response.headers && typeof response.headers.get === 'function'
-            ? Number(response.headers.get('Retry-After'))
-            : Number.NaN;
-        if (Number.isFinite(retryAfterSec) && retryAfterSec > 0) {
-          waitMs = Math.max(baseDelay, Math.min(retryAfterSec * 1000, 5000));
+            ? response.headers.get('Retry-After')
+            : null;
+        const retryAfterMs = this._parseRetryAfterMs(rawRetryAfter);
+        if (Number.isFinite(retryAfterMs) && retryAfterMs > 0) {
+          waitMs = Math.max(baseDelay, Math.min(retryAfterMs, 5000));
         }
         if (attempt === retries) throw new Error(`HTTP ${response.status}`);
       } catch (err) {
-        if ((options && options.signal && options.signal.aborted) || attempt === retries) {
+        if ((requestOptions.signal && requestOptions.signal.aborted) || attempt === retries) {
           throw err;
         }
       }

@@ -193,6 +193,26 @@ const retryResp = await client.fetchWithRetry('http://localhost:8000/api/tasks',
 assert.equal(retryResp.status, 200);
 assert.equal(attempts, 2);
 
+const futureHttpDate = new Date(Date.now() + 2000).toUTCString();
+assert.ok(client._parseRetryAfterMs(futureHttpDate) > 0);
+assert.equal(client._parseRetryAfterMs('invalid-date'), null);
+assert.equal(client._parseRetryAfterMs('   '), null);
+
+let timeoutAborts = 0;
+let forwardedHasTimeoutProp = true;
+globalThis.fetch = (_url, opts) => new Promise((_resolve, reject) => {{
+  forwardedHasTimeoutProp = Object.prototype.hasOwnProperty.call(opts || {{}}, 'timeoutMs');
+  if (opts && opts.signal) {{
+    opts.signal.addEventListener('abort', () => {{
+      timeoutAborts += 1;
+      reject(new Error('Aborted due to timeout'));
+    }}, {{ once: true }});
+  }}
+}});
+await assert.rejects(() => client.fetchWithRetry('http://localhost:8000/api/tasks', {{ timeoutMs: 25 }}, 1, 10));
+assert.equal(timeoutAborts, 2);
+assert.equal(forwardedHasTimeoutProp, false);
+
 globalThis.fetch = async () => new Response(JSON.stringify({{ unexpected: true }}), {{ status: 200 }});
 const fallbackTasks = await client.getTasks();
 assert.ok(Array.isArray(fallbackTasks) && fallbackTasks.length >= 1);
