@@ -6,6 +6,18 @@ import { qs, showToast, escapeHTML } from '../utils/dom.js';
 import { formatCategory, formatDate, truncate } from '../utils/formatters.js';
 
 const STAGE_ORDER = ['TODO', 'IN_PROGRESS', 'VALIDATING', 'DONE'];
+const COLUMN_SELECTORS = {
+  TODO: '#todoCards',
+  IN_PROGRESS: '#progressCards',
+  VALIDATING: '#validatingCards',
+  DONE: '#doneCards'
+};
+const COUNTER_SELECTORS = {
+  TODO: '#todoCounter',
+  IN_PROGRESS: '#progressCounter',
+  VALIDATING: '#validatingCounter',
+  DONE: '#doneCounter'
+};
 
 export class TaskBoard {
   constructor(api) {
@@ -14,25 +26,40 @@ export class TaskBoard {
     this.pendingIds = new Set();
     this._interactionsBound = false;
     this.columns = {
-      TODO: qs('#todoCards'),
-      IN_PROGRESS: qs('#progressCards'),
-      VALIDATING: qs('#validatingCards'),
-      DONE: qs('#doneCards')
+      TODO: qs(COLUMN_SELECTORS.TODO),
+      IN_PROGRESS: qs(COLUMN_SELECTORS.IN_PROGRESS),
+      VALIDATING: qs(COLUMN_SELECTORS.VALIDATING),
+      DONE: qs(COLUMN_SELECTORS.DONE)
     };
     this.counters = {
-      TODO: qs('#todoCounter'),
-      IN_PROGRESS: qs('#progressCounter'),
-      VALIDATING: qs('#validatingCounter'),
-      DONE: qs('#doneCounter')
+      TODO: qs(COUNTER_SELECTORS.TODO),
+      IN_PROGRESS: qs(COUNTER_SELECTORS.IN_PROGRESS),
+      VALIDATING: qs(COUNTER_SELECTORS.VALIDATING),
+      DONE: qs(COUNTER_SELECTORS.DONE)
     };
   }
 
+  _getColumn(status) {
+    if (!this.columns[status] && COLUMN_SELECTORS[status]) {
+      this.columns[status] = qs(COLUMN_SELECTORS[status]);
+    }
+    return this.columns[status] || null;
+  }
+
+  _getCounter(status) {
+    if (!this.counters[status] && COUNTER_SELECTORS[status]) {
+      this.counters[status] = qs(COUNTER_SELECTORS[status]);
+    }
+    return this.counters[status] || null;
+  }
+
   bindInteractions(onTaskUpdated) {
+    this.container = this.container || qs('#kanbanContainer');
     if (!this.container || this._interactionsBound) return;
     this._interactionsBound = true;
 
     const handleActivate = async (card) => {
-      const taskId = card.dataset.taskId;
+      const taskId = typeof card.dataset.taskId === 'string' ? card.dataset.taskId.trim() : '';
       const currentStatus = String(card.dataset.status || 'TODO').trim().toUpperCase();
       if (!taskId || this.pendingIds.has(taskId)) return;
 
@@ -77,7 +104,8 @@ export class TaskBoard {
     }
 
     // Reset columns
-    Object.values(this.columns).forEach(col => {
+    STAGE_ORDER.forEach(status => {
+      const col = this._getColumn(status);
       if (col) col.innerHTML = '';
     });
 
@@ -96,7 +124,7 @@ export class TaskBoard {
       const status = STAGE_ORDER.includes(rawStatus) ? rawStatus : 'TODO';
       counts[status]++;
 
-      const col = this.columns[status];
+      const col = this._getColumn(status);
       if (!col) return;
 
       const card = document.createElement('div');
@@ -134,20 +162,22 @@ export class TaskBoard {
     });
 
     // Render empty state if a column has no cards
-    Object.keys(this.columns).forEach(status => {
-      const col = this.columns[status];
+    STAGE_ORDER.forEach(status => {
+      const col = this._getColumn(status);
       if (col && counts[status] === 0) {
         const placeholder = document.createElement('div');
         placeholder.className = 'column-empty-state';
+        placeholder.setAttribute('role', 'status');
         placeholder.textContent = 'No tasks in this stage';
         col.appendChild(placeholder);
       }
     });
 
     // Update counters
-    Object.keys(this.counters).forEach(status => {
-      if (this.counters[status]) {
-        this.counters[status].textContent = counts[status] || 0;
+    STAGE_ORDER.forEach(status => {
+      const counter = this._getCounter(status);
+      if (counter) {
+        counter.textContent = counts[status] || 0;
       }
     });
   }

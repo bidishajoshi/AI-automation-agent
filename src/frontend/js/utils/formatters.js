@@ -29,7 +29,9 @@ export const formatCategory = (category) => {
     UI_IMPROVEMENT: { label: 'UI Improvement', class: 'cat-polish' },
     OPTIMIZATION: { label: 'Optimization', class: 'cat-opt' },
     BUG_FIX: { label: 'Bug Fix', class: 'cat-error' },
-    TEST_EXPANSION: { label: 'Test Expansion', class: 'cat-a11y' }
+    TEST_EXPANSION: { label: 'Test Expansion', class: 'cat-a11y' },
+    SECURITY: { label: 'Security', class: 'cat-error' },
+    DOCUMENTATION: { label: 'Documentation', class: 'cat-polish' }
   };
   const key = typeof category === 'string' ? category.trim().toUpperCase() : '';
   return map[key] || { label: key || 'General', class: 'cat-polish' };
@@ -37,6 +39,7 @@ export const formatCategory = (category) => {
 
 export const truncate = (text, maxLength = 60) => {
   if (text === null || text === undefined || text === '') return '';
+  if (typeof text !== 'string' && typeof text !== 'number' && typeof text !== 'boolean') return '';
   const str = String(text);
   const limit = Number.isFinite(maxLength) && maxLength > 0 ? Math.floor(maxLength) : 60;
   return str.length > limit ? str.slice(0, limit) + '...' : str;

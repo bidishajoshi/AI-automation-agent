@@ -117,9 +117,12 @@ assert.equal(truncate('abcdef', -5), 'abcdef');
 assert.equal(truncate('abcdef', Number.NaN), 'abcdef');
 assert.equal(truncate(12345, 3), '123...');
 assert.equal(truncate(null, 5), '');
+assert.equal(truncate({{ bad: true }}, 10), '');
+assert.equal(truncate(['a', 'b'], 10), '');
 assert.equal(formatCategory(' accessibility ').label, 'Accessibility');
 assert.equal(formatCategory('UI_IMPROVEMENT').label, 'UI Improvement');
 assert.equal(formatCategory('test_expansion').label, 'Test Expansion');
+assert.equal(formatCategory(' security ').label, 'Security');
 assert.equal(formatCategory({{}}).label, 'General');
 
 assert.equal(escapeHTML(0), '0');
@@ -332,6 +335,29 @@ assert.ok(bySelector.get('#doneCards').children[0].innerHTML.includes('src/front
 assert.ok(bySelector.get('#todoCards').children[0].innerHTML.includes('Untitled Task'));
 assert.equal(bySelector.get('#doneCards').children[0].attributes.role, 'button');
 assert.equal(bySelector.get('#todoCards').children[0].attributes.role, undefined);
+assert.equal(bySelector.get('#progressCards').children[0].attributes.role, 'status');
+
+let lateUpdates = 0;
+const lateContainer = makeEl();
+const lateTodoCol = makeEl();
+const lateTodoCount = makeEl();
+const lateHandlers = {{}};
+lateContainer.addEventListener = (evt, fn) => {{ lateHandlers[evt] = fn; }};
+const prevBoardQuery = globalThis.document.querySelector;
+globalThis.document.querySelector = () => null;
+const lateBoard = new TaskBoard({{ updateTaskStatus: async () => {{ lateUpdates += 1; }} }});
+globalThis.document.querySelector = (sel) => (
+  sel === '#kanbanContainer' ? lateContainer :
+  sel === '#todoCards' ? lateTodoCol :
+  sel === '#todoCounter' ? lateTodoCount : null
+);
+lateBoard.bindInteractions();
+lateBoard.renderTasks([{{ id: 't-late', title: 'Late mounted', status: 'TODO', priority: 'MEDIUM' }}]);
+assert.equal(lateTodoCount.textContent, 1);
+assert.equal(lateTodoCol.children.length, 1);
+await lateHandlers.click({{ target: {{ closest: () => ({{ dataset: {{ taskId: '   ', status: 'TODO' }}, setAttribute() {{}}, removeAttribute() {{}} }}) }} }});
+assert.equal(lateUpdates, 0);
+globalThis.document.querySelector = prevBoardQuery;
 
 const dash = new Dashboard();
 dash.updateMetrics({{ health: 140, commits: -3, target: 0, a11yScore: 105, latencyMs: -9 }});
