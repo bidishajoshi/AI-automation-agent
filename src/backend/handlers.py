@@ -117,7 +117,7 @@ def create_task(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
         return 400, {"error": "Task payload must be a JSON object"}
 
     raw_title = payload.get("title")
-    title = _CONTROL_CHARS_RE.sub("", raw_title).strip() if isinstance(raw_title, str) else ""
+    title = " ".join(_CONTROL_CHARS_RE.sub(" ", raw_title).split()) if isinstance(raw_title, str) else ""
     if not title or len(title) < 5:
         return 400, {"error": "Task title must be at least 5 characters long"}
     if len(title) > 200:
@@ -200,7 +200,7 @@ def get_commit_history(
     category_filter: Optional[str] = None,
     search_query: Optional[str] = None,
 ) -> Tuple[int, List[Dict[str, Any]]]:
-    safe_limit = limit if isinstance(limit, int) and not isinstance(limit, bool) and limit > 0 else None
+    safe_limit = min(limit, 500) if isinstance(limit, int) and not isinstance(limit, bool) and limit > 0 else None
     norm_category = category_filter.strip().upper() if isinstance(category_filter, str) else ""
     norm_query = search_query.strip().lower() if isinstance(search_query, str) else ""
     entries: Optional[List[Dict[str, Any]]] = None

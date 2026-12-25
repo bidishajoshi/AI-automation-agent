@@ -420,6 +420,43 @@ class TestBackendApi(unittest.TestCase):
             )
         )
 
+    def test_task_model_iso_coercion_and_title_whitespace_normalization(self):
+        from src.backend.handlers import _TASKS_STORE, create_task
+
+        invalid_ts = TaskModel(
+            id="task-ts",
+            title="  Collapse   multiline\n\twhitespace  ",
+            category="bug_fix",
+            priority="low",
+            created_at="not-a-timestamp",
+            updated_at="31/12/2026",
+        )
+        self.assertEqual(invalid_ts.title, "Collapse multiline whitespace")
+        self.assertNotEqual(invalid_ts.created_at, "not-a-timestamp")
+        self.assertNotEqual(invalid_ts.updated_at, "31/12/2026")
+
+        valid_z = TaskModel(
+            id="task-z",
+            title="Valid Z timestamp",
+            category="BUG_FIX",
+            priority="LOW",
+            created_at="2026-12-25T10:00:00Z",
+        )
+        self.assertEqual(valid_z.created_at, "2026-12-25T10:00:00Z")
+
+        # Padded whitespace inside short title should not bypass the 5-char minimum
+        code_short, err_short = create_task({"title": "a   b", "category": "BUG_FIX", "priority": "LOW"})
+        self.assertEqual(code_short, 400)
+        self.assertIn("at least 5", err_short["error"])
+
+        initial_len = len(_TASKS_STORE)
+        try:
+            code_ok, created = create_task({"title": "Fix\nmultiline\tspacing", "category": "BUG_FIX", "priority": "LOW"})
+            self.assertEqual(code_ok, 201)
+            self.assertEqual(created["title"], "Fix multiline spacing")
+        finally:
+            del _TASKS_STORE[initial_len:]
+
 
 if __name__ == "__main__":
     unittest.main()

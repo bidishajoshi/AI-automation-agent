@@ -21,6 +21,21 @@ def _coerce_int(value: Any, default: int) -> int:
         return default
 
 
+def _coerce_iso(value: Any, default: str) -> str:
+    """Validate ISO-8601 timestamp strings, returning default for malformed inputs."""
+    if not isinstance(value, str):
+        return default
+    raw = value.strip()
+    if not raw:
+        return default
+    candidate = f"{raw[:-1]}+00:00" if raw.endswith(("Z", "z")) else raw
+    try:
+        datetime.fromisoformat(candidate)
+        return raw
+    except ValueError:
+        return default
+
+
 @dataclass
 class TaskModel:
     id: str
@@ -34,7 +49,7 @@ class TaskModel:
 
     def __post_init__(self) -> None:
         self.id = str(self.id).strip() if self.id is not None else ""
-        self.title = str(self.title).strip() if self.title is not None else ""
+        self.title = " ".join(str(self.title).split()) if self.title is not None else ""
         self.category = str(self.category or "GENERAL").strip().upper() or "GENERAL"
         self.priority = str(self.priority or "MEDIUM").strip().upper() or "MEDIUM"
         self.status = str(self.status or "TODO").strip().upper() or "TODO"
@@ -43,8 +58,8 @@ class TaskModel:
         else:
             self.target_file = None
         now_iso = datetime.now(timezone.utc).isoformat()
-        self.created_at = self.created_at.strip() or now_iso if isinstance(self.created_at, str) else now_iso
-        self.updated_at = self.updated_at.strip() or now_iso if isinstance(self.updated_at, str) else now_iso
+        self.created_at = _coerce_iso(self.created_at, now_iso)
+        self.updated_at = _coerce_iso(self.updated_at, now_iso)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
