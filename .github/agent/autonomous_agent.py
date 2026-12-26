@@ -469,6 +469,10 @@ class AutonomousContributionAgent:
         self, target_file: Path, rel_path: str, current_content: str, error_output: str
     ) -> bool:
         """Ask AI once to fix newly introduced syntax or test errors before rolling back."""
+        if self.is_protected_path(rel_path):
+            return False
+        if not target_file.resolve().is_relative_to(self.workspace_root.resolve()):
+            return False
         if not (self.api_key_gemini or self.api_key_openai):
             return False
 
@@ -485,7 +489,7 @@ class AutonomousContributionAgent:
             return False
 
         corrected = resp.get("full_corrected_content", "")
-        if not isinstance(corrected, str) or not self.is_meaningful_change(current_content, corrected):
+        if not isinstance(corrected, str) or "\x00" in corrected or not self.is_meaningful_change(current_content, corrected):
             return False
         if not self._is_safe_replacement_size(current_content, corrected):
             print(f"[SAFEGUARD] Rejecting truncated self-correction for {rel_path}")
@@ -494,10 +498,14 @@ class AutonomousContributionAgent:
         target_file.write_text(corrected, encoding="utf-8")
         syntax_ok, _ = self.validate_syntax(target_file, corrected)
         if not syntax_ok:
+            target_file.write_text(current_content, encoding="utf-8")
             return False
 
         tests_ok, _ = self.run_test_suite()
-        return tests_ok
+        if not tests_ok:
+            target_file.write_text(current_content, encoding="utf-8")
+            return False
+        return True
 
     def execute_task(self, task: Dict[str, Any]) -> bool:
         """Apply a task modification, validate syntax & tests, and commit if valid."""
@@ -545,9 +553,13 @@ class AutonomousContributionAgent:
             print("[FAIL] No valid modification applied.")
             return False
 
-        updated_content = target_file.read_text(encoding="utf-8")
-        if not self.is_meaningful_change(original_content, updated_content):
+        updated_content = target_file.read_text(encoding="utf-8", errors="replace")
+        if "\x00" in updated_content or not self.is_meaningful_change(original_content, updated_content):
             print("[SKIP] Change was empty or whitespace-only; reverting.")
+            target_file.write_text(original_content, encoding="utf-8")
+            return False
+        if len(original_content) > 200 and not self._is_safe_replacement_size(original_content, updated_content):
+            print(f"[SAFEGUARD] Rejecting truncated modification for {file_path_str}")
             target_file.write_text(original_content, encoding="utf-8")
             return False
 

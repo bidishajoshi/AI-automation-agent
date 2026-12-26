@@ -429,6 +429,56 @@ class TestAutonomousAgent(unittest.TestCase):
             self.assertTrue(engine._apply_dom_null_guards())
             self.assertFalse(engine._apply_dom_null_guards())
 
+    def test_self_correction_reverts_on_failure_and_rejects_protected_or_null(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_agent = AutonomousContributionAgent(dry_run=True)
+            tmp_agent.workspace_root = Path(tmpdir)
+            tmp_agent.api_key_gemini = "test-key"
+            target = Path(tmpdir) / "module.py"
+            original = "value = 1\n" * 30
+            target.write_text(original, encoding="utf-8")
+
+            with patch.object(tmp_agent, "call_ai_provider") as mock_ai:
+                self.assertFalse(
+                    tmp_agent._attempt_self_correction(target, ".github/workflows/ci.yml", original, "err")
+                )
+                mock_ai.assert_not_called()
+
+            with patch.object(
+                tmp_agent,
+                "call_ai_provider",
+                return_value={"success": True, "full_corrected_content": original + "\x00"},
+            ):
+                self.assertFalse(tmp_agent._attempt_self_correction(target, "module.py", original, "err"))
+
+            with patch.object(
+                tmp_agent,
+                "call_ai_provider",
+                return_value={"success": True, "full_corrected_content": "def broken(:\n" + original},
+            ):
+                self.assertFalse(tmp_agent._attempt_self_correction(target, "module.py", original, "err"))
+                self.assertEqual(target.read_text(encoding="utf-8"), original)
+
+            with patch.object(
+                tmp_agent,
+                "call_ai_provider",
+                return_value={"success": True, "full_corrected_content": original.replace("1", "2")},
+            ), patch.object(tmp_agent, "run_test_suite", return_value=(False, "test fail")):
+                self.assertFalse(tmp_agent._attempt_self_correction(target, "module.py", original, "err"))
+                self.assertEqual(target.read_text(encoding="utf-8"), original)
+
+            ok = tmp_agent.execute_task(
+                {
+                    "file_path": "module.py",
+                    "category": "BUG_FIX",
+                    "task_summary": "Truncate content illegally",
+                    "original_snippet": original,
+                    "improved_snippet": "value = 2\n",
+                }
+            )
+            self.assertFalse(ok)
+            self.assertEqual(target.read_text(encoding="utf-8"), original)
+
 
 if __name__ == "__main__":
     unittest.main()
